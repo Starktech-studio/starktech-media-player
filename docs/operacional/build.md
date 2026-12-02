@@ -1,8 +1,10 @@
 # Build — StarkTech Media Player
 
-Build só no WSL2 (Ubuntu): o Gradle chama `make` e scripts bash antes de compilar (`MediaLib/build.gradle:146-155`, `FileCoreLibrary/build.gradle:111-120`). No Windows nativo não roda sem alterar o código do Nova (`make`, `uname`, scripts bash, sem `gradlew.bat`). Build só com autorização.
+Build só em Linux: no WSL2 (Ubuntu) do notebook ou no servidor de casa (§1.1). O Gradle chama `make` e scripts bash antes de compilar (`MediaLib/build.gradle:146-155`, `FileCoreLibrary/build.gradle:111-120`). No Windows nativo não roda sem alterar o código do Nova (`make`, `uname`, scripts bash, sem `gradlew.bat`). Build só com autorização.
 
 ## 1. Ambiente (WSL Ubuntu 26.04, instalado em 30/10/2026)
+
+Em 01/12/2026 o Ubuntu do WSL do notebook sumiu (disco apagado) e foi reinstalado com os pacotes do apt abaixo; o SDK, o NDK, o repo e as chaves (`~/.starktech`, `~/.gradle/gradle.properties`) ainda precisam ser refeitos nele, pelas cópias da pasta `DOCUMENTOS` da gestão.
 
 | Item | Versão | Onde |
 |---|---|---|
@@ -24,6 +26,24 @@ Variáveis no `~/.bashrc` (lidas em `AVP/core.mk:39-49`):
 export ANDROID_SDK_ROOT=$HOME/Android/Sdk
 export ANDROID_HOME=$ANDROID_SDK_ROOT
 export PATH=$HOME/bin:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH
+```
+
+## 1.1 Servidor de casa (desde 01/12/2026)
+
+| Item | Valor |
+|---|---|
+| Máquina | Ubuntu Server 26.04 · Ryzen 3 3300X · 16 GB · IP fixo 192.168.68.112 |
+| Acesso | `ssh gustavo@192.168.68.112`, pela chave SSH do notebook |
+| Projeto | `/srv/dev/starktech-media-player` (clone do GitHub; Git e build lá, sem o problema de fim de linha do Windows) |
+| Ambiente | Os pacotes do apt e o OpenJDK 17 da §1; Android SDK em `~/Android/Sdk` (cmdline-tools 22.0, `platforms;android-37.0`, build-tools 36.0.0, platform-tools 37.0.3, `ndk;30.0.16248370`) |
+| Chaves | TMDB e fanart.tv em `~/.gradle/gradle.properties` (600) do usuário `gustavo` |
+| Assinatura | Não fica no disco do servidor: só nos segredos do GitHub, gravada pelo job de publicar e apagada no fim (§8). Build pelo SSH: só de teste |
+| Runner do GitHub Actions | Usuário próprio `github-runner` (sem sudo, fora do grupo docker), serviço do sistema; SDK em `/opt/android-sdk`, só leitura (§8) |
+
+As variáveis do Android estão no fim do `~/.bashrc`, que não é lido num comando por SSH. Exportar no próprio comando:
+
+```bash
+ssh gustavo@192.168.68.112 'cd /srv/dev/starktech-media-player/Video && export ANDROID_SDK_ROOT=$HOME/Android/Sdk ANDROID_HOME=$HOME/Android/Sdk && ./gradlew -Puniversal assembleNoamazonDebug -x lintNoamazonDebug'
 ```
 
 ## 2. Comando
@@ -118,8 +138,8 @@ Chave definitiva criada em 09/11/2026 (RSA 4096, válida por 100 anos). Toda ver
 
 | O que | Onde |
 |---|---|
-| Chave e senha no WSL | `~/.starktech/starktech-media-player.jks` e `~/.starktech/media-player-assinatura.properties`, lidos pelo `Video/build.gradle`; fora do repositório |
-| Cópia de segurança | Pasta de gestão, `DOCUMENTOS/ASSINATURA APK - STARKTECH MEDIA PLAYER` (`.jks` e `.md`, com como usar em outra máquina) |
+| Chave e senha | Desde 01/12/2026, nos segredos do ambiente `producao` do GitHub (§8). Antes, no WSL do notebook: `~/.starktech/starktech-media-player.jks` e `~/.starktech/media-player-assinatura.properties`, lidos pelo `Video/build.gradle`; fora do repositório |
+| Cópia de segurança | Pasta de gestão, `DOCUMENTOS/ASSINATURA APK - STARKTECH MEDIA PLAYER` (`.jks` e `.md`, com como usar em outra máquina). É o backup dos segredos do GitHub, que não deixa ler de volta: nunca apagar nem mover |
 | Impressão digital (SHA-256) | `D0:9C:83:E8:7C:1A:30:3C:82:5A:F5:99:16:3E:45:96:53:16:A8:3B:FC:BF:F9:2D:DB:10:44:B2:67:BC:58:A6` |
 
 Com o arquivo no WSL, os builds de teste também saem com essa chave. A versão publicada não encolhe o código (`minifyEnabled = false`): o que vai para quem instala é o que foi testado.
@@ -145,3 +165,20 @@ git -c credential.helper= -c 'credential.helper=!"/mnt/c/Program Files/Git/mingw
 ```powershell
 gh release create vX.Y.Z -R Starktech-studio/starktech-media-player --target <commit> --latest StarkTech-Media-Player-X.Y.Z.apk version.json
 ```
+
+## 8. GitHub Actions (desde 01/12/2026)
+
+Os builds saem do runner do servidor de casa (§1.1), pelos workflows de `.github/workflows/`:
+
+| Workflow | Quando | O que faz |
+|---|---|---|
+| `teste.yml` (Teste) | Push em qualquer ramo (menos só `docs/` e `.md`) ou botão | Testes de unidade e APK de teste (chave de debug), para baixar na aba Actions por 14 dias |
+| `publicar.yml` (Publicar) | Só pelo botão (Actions › Publicar › Run workflow), com a aprovação do Gustavo no ambiente `producao` | Confere que o `versionCode` é maior que o publicado e que a tag não existe, roda os testes, gera o APK assinado, confere o SHA-256 do certificado (§7) e cria a release `vX.Y.Z` com o APK e o `version.json` (novidades de `st_cfg_novidades`, que tem de ser da mesma versão) |
+
+Regras, porque o repositório é público e o runner é da casa:
+
+- Nenhum gatilho de pull request. Em Settings › Actions › General, aprovação obrigatória para todos os colaboradores de fora.
+- Runner no usuário próprio `github-runner` do servidor, sem sudo e fora do grupo docker, com o rótulo `media-player`. SDK em `/opt/android-sdk` (cópia só de leitura do de `gustavo`).
+- Os dois workflows usam o mesmo grupo de concorrência: um build por vez.
+- Segredos (Settings › Secrets and variables › Actions): `MP_TMDB_CHAVE` e `MP_FANART_CHAVE` no repositório; `MP_ASSINATURA_JKS_BASE64`, `MP_ASSINATURA_STORE_PASSWORD`, `MP_ASSINATURA_KEY_ALIAS` e `MP_ASSINATURA_KEY_PASSWORD` no ambiente `producao`. Os jobs gravam as chaves em `~/.gradle/gradle.properties` e `~/.starktech/` do `github-runner` só durante o build e apagam no fim.
+- Backup dos segredos: as cópias da pasta `DOCUMENTOS` da gestão (§7). Nunca apagar nem mover.

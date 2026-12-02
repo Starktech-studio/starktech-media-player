@@ -1,0 +1,58 @@
+# StarkTech Media Player: testes e APK de teste a cada push num ramo, no runner do servidor de casa
+# (docs/operacional/build.md §8). Sem gatilho de pull request: o repositório é público e o runner é da casa.
+name: Teste
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: media-player-runner
+  cancel-in-progress: false
+
+jobs:
+  teste:
+    runs-on: [self-hosted, linux, x64, media-player]
+    timeout-minutes: 90
+    env:
+      ANDROID_SDK_ROOT: /opt/android-sdk
+      ANDROID_HOME: /opt/android-sdk
+    steps:
+      - uses: actions/checkout@v4
+
+      # Chaves do TMDB e do fanart.tv: só durante o job, apagadas no fim
+      - name: Chaves do build
+        env:
+          TMDB: ${{ secrets.MP_TMDB_CHAVE }}
+          FANART: ${{ secrets.MP_FANART_CHAVE }}
+        run: |
+          umask 077
+          mkdir -p ~/.gradle
+          printf 'starktech.tmdb.chave=%s\nstarktech.fanart.chave=%s\n' "$TMDB" "$FANART" > ~/.gradle/gradle.properties
+
+      - name: Testes de unidade
+        working-directory: Video
+        run: ./gradlew -Puniversal testNoamazonDebugUnitTest
+
+      - name: APK de teste
+        working-directory: Video
+        run: ./gradlew -Puniversal assembleNoamazonDebug -x lintNoamazonDebug
+
+      - name: Guardar o APK de teste
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-teste-${{ github.ref_name }}-${{ github.sha }}
+          path: Video/build/outputs/apk/noamazon/debug/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Apagar as chaves
+        if: always()
+        run: rm -f ~/.gradle/gradle.properties

@@ -1,0 +1,117 @@
+# StarkTech Media Player: versão publicada, só pelo botão (Actions > Publicar > Run workflow) e com a aprovação
+# do ambiente "producao". Gera o APK assinado, confere a chave e o versionCode e cria a release vX.Y.Z com o APK e o
+# version.json (docs/operacional/build.md §7 e §8).
+name: Publicar
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: media-player-runner
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: [self-hosted, linux, x64, media-player]
+    environment: producao
+    timeout-minutes: 120
+    env:
+      ANDROID_SDK_ROOT: /opt/android-sdk
+      ANDROID_HOME: /opt/android-sdk
+      # SHA-256 do certificado da chave definitiva (build.md §7): com outra chave, o app instalado não atualiza
+      CERTIFICADO: d09c83e87c1a303c825af599163e45965316a83bfcbff92ddb1044b267bc58a6
+      REPOSITORIO: Starktech-studio/starktech-media-player
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão
+        id: versao
+        run: |
+          nome=$(sed -n "s/.*starktech.versionName') ?: '\([0-9.]*\)'.*/\1/p" Video/build.gradle)
+          codigo=$(sed -n "s/.*starktech.versionCode') ?: '\([0-9]*\)'.*/\1/p" Video/build.gradle)
+          [ -n "$nome" ] && [ -n "$codigo" ] || { echo "Versão não achada no Video/build.gradle"; exit 1; }
+          publicado=$(curl -fsSL "https://github.com/$REPOSITORIO/releases/latest/download/version.json" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])')
+          echo "Versão $nome ($codigo); publicada: $publicado"
+          [ "$codigo" -gt "$publicado" ] || { echo "O versionCode $codigo não é maior que o publicado ($publicado)"; exit 1; }
+          if git ls-remote --exit-code --tags origin "v$nome" >/dev/null; then echo "A tag v$nome já existe"; exit 1; fi
+          echo "nome=$nome" >> "$GITHUB_OUTPUT"
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+
+      # Assinatura e chaves: só durante o job, apagadas no fim
+      - name: Assinatura e chaves
+        env:
+          JKS: ${{ secrets.MP_ASSINATURA_JKS_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MP_ASSINATURA_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MP_ASSINATURA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MP_ASSINATURA_KEY_PASSWORD }}
+          TMDB: ${{ secrets.MP_TMDB_CHAVE }}
+          FANART: ${{ secrets.MP_FANART_CHAVE }}
+        run: |
+          umask 077
+          mkdir -p ~/.starktech ~/.gradle
+          printf '%s' "$JKS" | base64 -d > ~/.starktech/starktech-media-player.jks
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$HOME/.starktech/starktech-media-player.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" \
+            > ~/.starktech/media-player-assinatura.properties
+          printf 'starktech.tmdb.chave=%s\nstarktech.fanart.chave=%s\n' "$TMDB" "$FANART" > ~/.gradle/gradle.properties
+
+      - name: Testes de unidade
+        working-directory: Video
+        run: ./gradlew -Puniversal testNoamazonDebugUnitTest
+
+      - name: APK assinado
+        working-directory: Video
+        run: ./gradlew -Puniversal assembleNoamazonRelease
+
+      - name: Conferir a assinatura e montar os arquivos
+        env:
+          NOME: ${{ steps.versao.outputs.nome }}
+          CODIGO: ${{ steps.versao.outputs.codigo }}
+        run: |
+          apk=$(ls Video/build/outputs/apk/noamazon/release/*.apk | head -1)
+          sha=$("$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --print-certs "$apk" \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          [ "$sha" = "$CERTIFICADO" ] || { echo "APK assinado com outra chave ($sha)"; exit 1; }
+          mkdir -p saida
+          cp "$apk" "saida/StarkTech-Media-Player-$NOME.apk"
+          python3 - <<'PY'
+          import json, os, re
+          nome, codigo = os.environ["NOME"], int(os.environ["CODIGO"])
+          xml = open("Video/res/values/st_configuracoes_tv.xml", encoding="utf-8").read()
+          versao_novidades = re.search(r'name="st_cfg_novidades_versao"[^>]*>([^<]*)<', xml).group(1)
+          if versao_novidades != nome:
+              raise SystemExit(f"As novidades são da {versao_novidades}, não da {nome} (st_configuracoes_tv.xml)")
+          bloco = re.search(r'<string-array name="st_cfg_novidades">(.*?)</string-array>', xml, re.S).group(1)
+          novidades = [re.sub(r"\\(.)", r"\1", i) for i in re.findall(r"<item>(.*?)</item>", bloco, re.S)]
+          dados = {
+              "versao": nome,
+              "versionCode": codigo,
+              "novidades": novidades,
+              "apk": f"https://github.com/{os.environ['REPOSITORIO']}/releases/download/v{nome}/StarkTech-Media-Player-{nome}.apk",
+          }
+          with open("saida/version.json", "w", encoding="utf-8") as f:
+              json.dump(dados, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          with open("saida/notas.md", "w", encoding="utf-8") as f:
+              f.write("\n".join("- " + n for n in novidades))
+          PY
+
+      - name: Criar a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.versao.outputs.nome }}
+          target_commitish: ${{ github.sha }}
+          name: StarkTech Media Player ${{ steps.versao.outputs.nome }}
+          body_path: saida/notas.md
+          make_latest: true
+          files: |
+            saida/StarkTech-Media-Player-${{ steps.versao.outputs.nome }}.apk
+            saida/version.json
+
+      - name: Apagar a assinatura e as chaves
+        if: always()
+        run: rm -rf ~/.starktech ~/.gradle/gradle.properties saida
