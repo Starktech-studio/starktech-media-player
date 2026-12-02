@@ -45,10 +45,14 @@ jobs:
         working-directory: Video
         run: ./gradlew -Puniversal assembleNoamazonDebug -x lintNoamazonDebug
 
+      - name: Nome do APK de teste
+        id: nome
+        run: echo "ramo=$(echo "$GITHUB_REF_NAME" | tr '/' '-')" >> "$GITHUB_OUTPUT"
+
       - name: Guardar o APK de teste
         uses: actions/upload-artifact@v4
         with:
-          name: apk-teste-${{ github.ref_name }}-${{ github.sha }}
+          name: apk-teste-${{ steps.nome.outputs.ramo }}-${{ github.sha }}
           path: Video/build/outputs/apk/noamazon/debug/*.apk
           retention-days: 14
           if-no-files-found: error
