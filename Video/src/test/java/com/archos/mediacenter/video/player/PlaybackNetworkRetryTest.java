@@ -7,6 +7,7 @@ import android.os.Looper;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.exceptions.verification.WantedButNotInvoked;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
@@ -76,9 +77,20 @@ public class PlaybackNetworkRetryTest {
         verify(player, never()).setVideoURI(any(), any());
 
         subtitles.countDown();
-        verify(handler, timeout(15_000)).post(any(Runnable.class));
-        shadowOf(Looper.getMainLooper()).idle();
-        verify(player).setVideoURI(uri, null);
+        // The reopen is posted from a background thread. Mockito records post() before the
+        // message reaches the looper, so keep idling the main looper until it actually runs.
+        long deadline = System.currentTimeMillis() + 15_000;
+        while (true) {
+            shadowOf(Looper.getMainLooper()).idle();
+            try {
+                verify(player).setVideoURI(uri, null);
+                break;
+            } catch (WantedButNotInvoked notYet) {
+                if (System.currentTimeMillis() > deadline) throw notYet;
+                Thread.sleep(10);
+            }
+        }
+        verify(handler).post(any(Runnable.class));
     }
 
     private static Object get(Object object, String name) throws Exception {
