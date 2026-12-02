@@ -25,6 +25,7 @@ import com.archos.mediacenter.video.R;
 import java.io.File;
 import java.util.List;
 
+import br.com.starktechstudio.mediaplayer.dados.Modelo;
 import br.com.starktechstudio.mediaplayer.dados.Modelo.Origem;
 import br.com.starktechstudio.mediaplayer.dados.RepositorioBiblioteca;
 import br.com.starktechstudio.mediaplayer.motor.ArquivosDoAparelho;
@@ -34,6 +35,8 @@ import br.com.starktechstudio.mediaplayer.motor.ArquivosDoAparelho;
  * verdade). Primeiro os armazenamentos (HD externo, armazenamento interno); dentro de cada um,
  * "Adicionar esta pasta", "Voltar uma pasta" e as subpastas (OK ou toque entra). Adicionada, a
  * biblioteca é varrida e a tela fecha. Sem a permissão de ler os vídeos, pede antes.
+ * 2.1.3: depois dos armazenamentos, cada servidor em casa cadastrado ("Servidor em casa · IP / pasta compartilhada"),
+ * que abre as pastas dele ({@link ServidorActivity#abrirPastas}).
  * Com {@link #EXTRA_PASTA_IMAGENS} (Configurações): escolhe a pasta de imagens do Editar
  * ("Usar esta pasta"), pedindo a permissão de ler imagens.
  */
@@ -128,6 +131,18 @@ public class NavegadorPastasActivity extends AppCompatActivity {
                 View item = opcao(r.removivel ? R.drawable.st_ic_hd : R.drawable.st_ic_pastas, nomeDaRaiz(this, r, raizes), () -> {
                     raiz = r;
                     mostrarPasta(r.pasta);
+                });
+                if (primeira == null) primeira = item;
+            }
+        }
+        // 2.1.3: os servidores em casa, com as pastas deles (não na pasta de imagens)
+        if (!modoImagens) {
+            for (Modelo.Servidor s : RepositorioBiblioteca.atual(this).servidores()) {
+                String nome = getString(R.string.st_servidor_na_lista, getString(R.string.st_servidor_em_casa),
+                        getString(R.string.st_servidor_linha, s.ip, s.compartilhamento));
+                View item = opcao(R.drawable.st_ic_servidor, nome, () -> {
+                    ServidorActivity.abrirPastas(this, s.id);
+                    finish();
                 });
                 if (primeira == null) primeira = item;
             }

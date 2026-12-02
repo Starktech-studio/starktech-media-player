@@ -52,8 +52,12 @@ import br.com.starktechstudio.mediaplayer.motor.Servidores;
 /**
  * Adicionar servidor (2.0, D6), em Pastas: IP fixo, usuário e senha (campo de senha) e Entrar, que testa e diz o
  * erro (fora de alcance, usuário ou senha); depois o compartilhamento e as pastas, no padrão do Adicionar pasta, com
- * "Adicionar esta pasta". Editar servidor ({@link #abrirEditar}): IP, compartilhamento, usuário e senha (vazia =
- * mantém a guardada), Salvar e Remover servidor (apaga a senha e as pastas, com confirmação).
+ * "Adicionar esta pasta". Editar servidor ({@link #abrirEditar}, 2.1.3): o resumo do servidor (IP, pasta
+ * compartilhada explicada, usuário e se a senha está guardada, sem mostrá-la) com Adicionar pasta deste servidor,
+ * Alterar IP ou usuário (a senha guardada continua), Trocar senha e Remover servidor (apaga a senha e as pastas, com
+ * confirmação). {@link #abrirPastas} (Adicionar pasta): direto nas pastas de um servidor já cadastrado, com a senha
+ * guardada. O IP e o usuário do último servidor que entrou voltam preenchidos no próximo Adicionar servidor
+ * ({@link Preferencias#lembrarServidor}), com "Esquecer IP e usuário".
  *
  * <p>A senha fica só nos campos e na memória do Nova durante o teste ({@link Servidores#credencialDoTeste}); gravada
  * só cifrada ({@link RepositorioBiblioteca#salvarServidor}); nunca em log, aviso ou endereço. Na TV, as caixas são
@@ -64,6 +68,10 @@ public class ServidorActivity extends AppCompatActivity {
     private static final String LOG = "StarkTechServidor";
     private static final String EXTRA_SERVIDOR = "br.com.starktechstudio.mediaplayer.extra.SERVIDOR";
     private static final String EXTRA_REMOVER = "br.com.starktechstudio.mediaplayer.extra.REMOVER_SERVIDOR";
+    private static final String EXTRA_PASTAS = "br.com.starktechstudio.mediaplayer.extra.PASTAS_DO_SERVIDOR";
+
+    /** Formulário aberto: Adicionar servidor, Alterar IP ou usuário ou Trocar senha. */
+    private enum Formulario { NOVO, DADOS, SENHA }
 
     /** Resultado do teste do Entrar ou do Salvar. */
     private enum Falha { NENHUMA, NAO_RESPONDE, SENHA, SEM_SENHA_GUARDADA, NAO_ABRIU }
@@ -103,6 +111,11 @@ public class ServidorActivity extends AppCompatActivity {
         origem.startActivity(new Intent(origem, ServidorActivity.class).putExtra(EXTRA_SERVIDOR, id));
     }
 
+    /** Adicionar pasta (2.1.3): as pastas de um servidor já cadastrado, com a senha guardada; Voltar uma pasta na raiz volta à escolha. */
+    public static void abrirPastas(Activity origem, long id) {
+        origem.startActivity(new Intent(origem, ServidorActivity.class).putExtra(EXTRA_SERVIDOR, id).putExtra(EXTRA_PASTAS, true));
+    }
+
     /** Remover servidor (Pastas): direto na confirmação; Cancelar fecha. */
     public static void abrirRemover(Activity origem, long id) {
         origem.startActivity(new Intent(origem, ServidorActivity.class).putExtra(EXTRA_SERVIDOR, id).putExtra(EXTRA_REMOVER, true));
@@ -115,6 +128,9 @@ public class ServidorActivity extends AppCompatActivity {
     private Modelo.Servidor editando;
     /** Aberta por Remover servidor: Cancelar fecha a tela. */
     private boolean soRemover;
+    /** Aberta pelo Adicionar pasta: só as pastas do servidor. */
+    private boolean soPastas;
+    private Formulario formulario = Formulario.NOVO;
     private TextView titulo;
     private TextView dica;
     private LinearLayout opcoes;
@@ -187,16 +203,30 @@ public class ServidorActivity extends AppCompatActivity {
         campoIp = caixaDeTexto(R.string.st_servidor_ip_exemplo, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, false);
         campoCompartilhamento = caixaDeTexto(0, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, false);
         campoUsuario = caixaDeTexto(0, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, false);
-        campoSenha = caixaDeTexto(editando != null ? R.string.st_servidor_senha_guardada : 0,
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, true);
+        campoSenha = caixaDeTexto(0, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, true);
         if (editando != null) {
-            campoIp.setText(editando.ip);
-            campoCompartilhamento.setText(editando.compartilhamento);
-            campoUsuario.setText(editando.usuario);
+            preencherComOGuardado();
+        } else {
+            // 2.1.3: o IP e o usuário do último servidor que entrou (a senha nunca)
+            campoIp.setText(Preferencias.ultimoIpDoServidor(this));
+            campoUsuario.setText(Preferencias.ultimoUsuarioDoServidor(this));
         }
         soRemover = editando != null && getIntent().getBooleanExtra(EXTRA_REMOVER, false);
+        soPastas = editando != null && !soRemover && getIntent().getBooleanExtra(EXTRA_PASTAS, false);
         if (soRemover) mostrarRemover();
-        else mostrarEntrada(editando != null && editando.precisaDaSenha ? getString(R.string.st_servidor_digite_a_senha) : null);
+        else if (soPastas) abrirPastasDoServidor();
+        else if (editando != null) mostrarResumo();
+        else mostrarEntrada(null);
+    }
+
+    /** Os campos e o que vale para as pastas, pelo servidor guardado. */
+    private void preencherComOGuardado() {
+        campoIp.setText(editando.ip);
+        campoCompartilhamento.setText(editando.compartilhamento);
+        campoUsuario.setText(editando.usuario);
+        campoSenha.setText("");
+        ip = editando.ip;
+        usuario = editando.usuario;
     }
 
     @Override
@@ -206,23 +236,122 @@ public class ServidorActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    // ---- Entrada: IP, usuário e senha ----
+    // ---- Editar servidor: o resumo ----
+
+    /** IP, pasta compartilhada (explicada), usuário e a senha só como "guardada"; as ações embaixo. */
+    private void mostrarResumo() {
+        formulario = Formulario.NOVO;
+        if (caixaAberta != null) sairDaCaixa(caixaAberta);
+        titulo.setText(R.string.st_editar_servidor);
+        dica.setText(R.string.st_servidor_resumo_dica);
+        limpar();
+        info(R.string.st_servidor_ip, editando.ip, null, R.color.st_texto);
+        info(R.string.st_servidor_compartilhamento, editando.compartilhamento,
+                getString(R.string.st_servidor_compartilhamento_explica), R.color.st_texto);
+        info(R.string.st_servidor_usuario, editando.usuario.isEmpty() ? getString(R.string.st_servidor_sem_usuario) : editando.usuario,
+                null, R.color.st_texto);
+        info(R.string.st_servidor_senha, getString(editando.precisaDaSenha ? R.string.st_servidor_digite_a_senha
+                        : editando.temSenha ? R.string.st_servidor_senha_ok : R.string.st_servidor_sem_senha), null,
+                editando.precisaDaSenha ? R.color.st_aviso_claro : R.color.st_texto);
+        View adicionarPasta = opcao(R.drawable.st_ic_pastas, getString(R.string.st_servidor_adicionar_pasta), this::abrirPastasDoServidor);
+        opcao(R.drawable.st_ic_editar, getString(R.string.st_servidor_alterar_dados), () -> {
+            formulario = Formulario.DADOS;
+            mostrarEntrada(null);
+        });
+        opcao(R.drawable.st_ic_lixeira, getString(R.string.st_remover_servidor), this::mostrarRemover);
+        View trocarSenha = opcao(R.drawable.st_ic_ajustes, getString(R.string.st_servidor_trocar_senha), () -> {
+            formulario = Formulario.SENHA;
+            mostrarEntrada(null);
+        });
+        opcao(R.drawable.st_ic_fechar, getString(R.string.st_fechar), this::finish);
+        if (tv) (editando.precisaDaSenha ? trocarSenha : adicionarPasta).requestFocus();
+        rolagem.scrollTo(0, 0);
+    }
+
+    /** Rótulo pequeno, valor e, se houver, uma nota apagada embaixo (sem foco). */
+    private void info(@StringRes int rotulo, String valor, @Nullable String nota, int corValor) {
+        Resources res = getResources();
+        int recuo = res.getDimensionPixelSize(tv ? R.dimen.st_tv_menu_padding : R.dimen.st_tablet_menu_padding) * 2 / 3;
+        float pequeno = res.getDimension(tv ? R.dimen.st_tv_texto_menu_dica : R.dimen.st_tablet_texto_menu_dica);
+        TextView nome = new TextView(this);
+        nome.setText(rotulo);
+        nome.setTypeface(ResourcesCompat.getFont(this, R.font.st_inter_bold));
+        nome.setTextColor(ContextCompat.getColor(this, R.color.st_texto_secundario));
+        nome.setTextSize(TypedValue.COMPLEX_UNIT_PX, pequeno);
+        nome.setPadding(recuo, opcoes.getChildCount() > 0 ? recuo / 2 : 0, recuo, 0);
+        opcoes.addView(nome);
+        TextView texto = new TextView(this);
+        texto.setText(valor);
+        texto.setTypeface(ResourcesCompat.getFont(this, R.font.st_inter_semibold));
+        texto.setTextColor(ContextCompat.getColor(this, corValor));
+        texto.setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(tv ? R.dimen.st_tv_texto_campo : R.dimen.st_tablet_texto_campo));
+        texto.setPadding(recuo, recuo / 4, recuo, nota == null ? recuo / 3 : 0);
+        opcoes.addView(texto);
+        if (nota == null) return;
+        TextView explica = new TextView(this);
+        explica.setText(nota);
+        explica.setTextColor(ContextCompat.getColor(this, R.color.st_texto_apagado));
+        explica.setTextSize(TypedValue.COMPLEX_UNIT_PX, pequeno);
+        explica.setPadding(recuo, recuo / 4, recuo, recuo / 3);
+        opcoes.addView(explica);
+    }
+
+    // ---- Formulários: Adicionar servidor, Alterar IP ou usuário, Trocar senha ----
 
     private void mostrarEntrada(@Nullable String aviso) {
-        titulo.setText(editando != null ? R.string.st_editar_servidor : R.string.st_adicionar_servidor);
-        dica.setText(editando != null ? R.string.st_servidor_dica_editar : R.string.st_servidor_dica);
         limpar();
-        if (aviso != null) aviso(aviso, R.color.st_aviso_claro);
-        campo(R.string.st_servidor_ip, campoIp);
-        if (editando != null) campo(R.string.st_servidor_compartilhamento, campoCompartilhamento);
-        campo(R.string.st_servidor_usuario, campoUsuario);
-        campo(R.string.st_servidor_senha, campoSenha);
-        View principal = opcao(R.drawable.st_ic_check,
-                getString(editando != null ? R.string.st_salvar : R.string.st_servidor_entrar), this::entrar);
-        if (editando != null) opcao(R.drawable.st_ic_lixeira, getString(R.string.st_remover_servidor), this::mostrarRemover);
-        opcao(R.drawable.st_ic_fechar, getString(R.string.st_cancelar), this::finish);
-        if (tv) (campoIp.getText().length() == 0 ? campoIp : principal).requestFocus();
-        else if (campoIp.getText().length() == 0) campoIp.requestFocus();
+        View principal;
+        View primeiroCampo;
+        if (formulario == Formulario.SENHA) {
+            titulo.setText(R.string.st_servidor_trocar_senha);
+            dica.setText(R.string.st_servidor_trocar_senha_dica);
+            if (aviso != null) aviso(aviso, R.color.st_aviso_claro);
+            campo(R.string.st_servidor_senha_nova, campoSenha);
+            primeiroCampo = campoSenha;
+            principal = opcao(R.drawable.st_ic_check, getString(R.string.st_salvar), this::entrar);
+            opcao(R.drawable.st_ic_voltar, getString(R.string.st_cancelar), this::voltarDoFormulario);
+        } else if (formulario == Formulario.DADOS) {
+            titulo.setText(R.string.st_servidor_alterar_dados);
+            dica.setText(R.string.st_servidor_dica_editar);
+            if (aviso != null) aviso(aviso, R.color.st_aviso_claro);
+            campo(R.string.st_servidor_ip, campoIp);
+            campo(R.string.st_servidor_compartilhamento, campoCompartilhamento);
+            campo(R.string.st_servidor_usuario, campoUsuario);
+            primeiroCampo = campoIp;
+            principal = opcao(R.drawable.st_ic_check, getString(R.string.st_salvar), this::entrar);
+            opcao(R.drawable.st_ic_voltar, getString(R.string.st_cancelar), this::voltarDoFormulario);
+        } else {
+            titulo.setText(R.string.st_adicionar_servidor);
+            dica.setText(R.string.st_servidor_dica);
+            if (aviso != null) aviso(aviso, R.color.st_aviso_claro);
+            campo(R.string.st_servidor_ip, campoIp);
+            campo(R.string.st_servidor_usuario, campoUsuario);
+            campo(R.string.st_servidor_senha, campoSenha);
+            primeiroCampo = campoIp.getText().length() == 0 ? campoIp : campoSenha;
+            principal = opcao(R.drawable.st_ic_check, getString(R.string.st_servidor_entrar), this::entrar);
+            if (!Preferencias.ultimoIpDoServidor(this).isEmpty() || !Preferencias.ultimoUsuarioDoServidor(this).isEmpty()) {
+                opcao(R.drawable.st_ic_lixeira, getString(R.string.st_servidor_esquecer), () -> {
+                    Preferencias.esquecerServidor(this);
+                    campoIp.setText("");
+                    campoUsuario.setText("");
+                    Toast.makeText(this, R.string.st_servidor_esquecido, Toast.LENGTH_SHORT).show();
+                    mostrarEntrada(null);
+                });
+            }
+            opcao(R.drawable.st_ic_fechar, getString(R.string.st_cancelar), this::finish);
+        }
+        // TV: o campo vazio que falta (IP ou senha) já em foco; OK nele abre o teclado
+        if (tv) (((EditText) primeiroCampo).getText().length() == 0 ? primeiroCampo : principal).requestFocus();
+        else if (((EditText) primeiroCampo).getText().length() == 0) primeiroCampo.requestFocus();
+        rolagem.scrollTo(0, 0);
+    }
+
+    /** Cancelar de Alterar ou Trocar senha: os campos voltam ao guardado e a tela ao resumo (ou fecha, no Adicionar pasta). */
+    private void voltarDoFormulario() {
+        if (caixaAberta != null) sairDaCaixa(caixaAberta);
+        preencherComOGuardado();
+        if (soPastas) finish();
+        else mostrarResumo();
     }
 
     /** Confere o que foi digitado e testa fora da tela: porta, credencial e a lista do servidor. */
@@ -243,10 +372,15 @@ public class ServidorActivity extends AppCompatActivity {
             mostrarEntrada(getString(R.string.st_servidor_sem_compartilhamento));
             return;
         }
+        // Trocar senha: a nova não pode ficar vazia; Alterar IP ou usuário: a guardada continua
+        if (formulario == Formulario.SENHA && campoSenha.getText().length() == 0) {
+            mostrarEntrada(getString(R.string.st_servidor_sem_senha_nova));
+            return;
+        }
         ip = digitado;
         usuario = campoUsuario.getText().toString().trim();
-        senha = campoSenha.getText().toString();
-        final boolean manterSenha = editando != null && senha.isEmpty();
+        senha = formulario == Formulario.DADOS ? "" : campoSenha.getText().toString();
+        final boolean manterSenha = editando != null && formulario == Formulario.DADOS;
         final long id = editando == null ? -1 : editando.id;
         ocupado = true;
         dica.setText(R.string.st_servidor_entrando);
@@ -289,10 +423,13 @@ public class ServidorActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) return;
                 ocupado = false;
                 if (resultado != Falha.NENHUMA) {
+                    // A senha guardada não abre neste aparelho: direto no Trocar senha
+                    if (resultado == Falha.SEM_SENHA_GUARDADA && editando != null) formulario = Formulario.SENHA;
                     mostrarEntrada(getString(textoDa(resultado)));
                 } else if (editando != null) {
                     salvarEdicao(compartilhamento, manterSenha);
                 } else {
+                    Preferencias.lembrarServidor(this, ip, usuario);
                     mostrarCompartilhamentos(compartilhamentos);
                 }
             });
@@ -312,7 +449,40 @@ public class ServidorActivity extends AppCompatActivity {
     private void salvarEdicao(String compartilhamento, boolean manterSenha) {
         Modelo.Servidor salvo = repositorio.salvarServidor(editando.id, ip, compartilhamento, usuario, manterSenha ? null : senha);
         Toast.makeText(this, salvo != null ? R.string.st_servidor_salvo : R.string.st_servidor_nao_salvou, Toast.LENGTH_SHORT).show();
-        if (salvo != null) finish();
+        if (salvo == null) return;
+        Preferencias.lembrarServidor(this, ip, usuario);
+        editando = salvo;
+        senha = null;
+        preencherComOGuardado();
+        formulario = Formulario.NOVO;
+        if (soPastas) abrirPastasDoServidor();
+        else mostrarResumo();
+    }
+
+    /** Pastas de um servidor já cadastrado, com a senha guardada; sem ela neste aparelho, Trocar senha. */
+    private void abrirPastasDoServidor() {
+        if (ocupado || editando == null) return;
+        ocupado = true;
+        titulo.setText(editando.compartilhamento);
+        dica.setText(R.string.st_servidor_entrando);
+        limpar();
+        Context app = getApplicationContext();
+        final Modelo.Servidor servidor = editando;
+        rede.execute(() -> {
+            boolean comSenha = Servidores.de(app).credencialGuardadaDoTeste(servidor.id, servidor.ip, servidor.usuario);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                ocupado = false;
+                if (!comSenha) {
+                    formulario = Formulario.SENHA;
+                    mostrarEntrada(getString(R.string.st_servidor_digite_a_senha));
+                } else {
+                    ip = servidor.ip;
+                    usuario = servidor.usuario;
+                    mostrarPasta(servidor.compartilhamento, "");
+                }
+            });
+        });
     }
 
     // ---- Compartilhamentos e pastas ----
@@ -361,8 +531,14 @@ public class ServidorActivity extends AppCompatActivity {
                 View adicionar = opcao(R.drawable.st_ic_check, getString(R.string.st_adicionar_esta_pasta),
                         () -> adicionar(compartilhamento, relativo, exibido));
                 opcao(R.drawable.st_ic_voltar, getString(R.string.st_subir), () -> {
-                    if (relativo.isEmpty()) entrar();
-                    else {
+                    if (relativo.isEmpty()) {
+                        // Na raiz: o cadastrado volta à escolha do Adicionar pasta ou ao resumo; o novo, aos compartilhamentos
+                        if (soPastas) {
+                            Navegacao.abrirAdicionarPasta(this);
+                            finish();
+                        } else if (editando != null) mostrarResumo();
+                        else entrar();
+                    } else {
                         String acima = ArquivosDaBiblioteca.acima(relativo);
                         mostrarPasta(compartilhamento, acima == null ? "" : acima);
                     }
@@ -390,7 +566,8 @@ public class ServidorActivity extends AppCompatActivity {
     /** Cadastra o servidor (ou acha o do mesmo IP e compartilhamento) e a pasta; a biblioteca varre de novo. */
     private void adicionar(String compartilhamento, String relativo, String exibido) {
         if (ocupado) return;
-        Modelo.Servidor salvo = repositorio.salvarServidor(-1, ip, compartilhamento, usuario, senha);
+        // Já cadastrado (Editar ou Adicionar pasta): só a pasta; a senha guardada não muda
+        Modelo.Servidor salvo = editando != null ? editando : repositorio.salvarServidor(-1, ip, compartilhamento, usuario, senha);
         if (salvo == null) {
             Toast.makeText(this, R.string.st_servidor_nao_salvou, Toast.LENGTH_SHORT).show();
             return;
@@ -417,7 +594,7 @@ public class ServidorActivity extends AppCompatActivity {
         });
         View cancelar = opcao(R.drawable.st_ic_voltar, getString(R.string.st_cancelar), () -> {
             if (soRemover) finish();
-            else mostrarEntrada(null);
+            else mostrarResumo();
         });
         // Remover não pode ser o OK sem querer: a TV começa em Cancelar
         if (tv) cancelar.requestFocus();

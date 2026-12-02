@@ -1861,6 +1861,7 @@ public final class RepositorioReal implements RepositorioBiblioteca {
         m.usuario = s.usuario;
         m.conectado = estadoServidor.conectado(s.id);
         m.precisaDaSenha = servidores.precisaDaSenha(s.id);
+        m.temSenha = s.temSenha();
         m.raiz = s.raiz();
         return m;
     }

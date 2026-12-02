@@ -150,6 +150,26 @@ public final class Preferencias {
         arquivo(contexto).edit().putString(CHAVE_PASTA_IMAGENS, caminho).apply();
     }
 
+    private static final String CHAVE_SERVIDOR_IP = "servidor_ultimo_ip";
+    private static final String CHAVE_SERVIDOR_USUARIO = "servidor_ultimo_usuario";
+
+    /** 2.1.3: IP e usuário do último servidor que entrou, para o próximo Adicionar servidor (a senha nunca). */
+    public static String ultimoIpDoServidor(Context contexto) {
+        return arquivo(contexto).getString(CHAVE_SERVIDOR_IP, "");
+    }
+
+    public static String ultimoUsuarioDoServidor(Context contexto) {
+        return arquivo(contexto).getString(CHAVE_SERVIDOR_USUARIO, "");
+    }
+
+    public static void lembrarServidor(Context contexto, String ip, String usuario) {
+        arquivo(contexto).edit().putString(CHAVE_SERVIDOR_IP, ip).putString(CHAVE_SERVIDOR_USUARIO, usuario).apply();
+    }
+
+    public static void esquecerServidor(Context contexto) {
+        arquivo(contexto).edit().remove(CHAVE_SERVIDOR_IP).remove(CHAVE_SERVIDOR_USUARIO).apply();
+    }
+
     private static final String CHAVE_VERSAO_AVISADA = "versao_avisada";
 
     /** Última versão nova oferecida sozinha ao abrir o app ({@link AvisoDeVersao}). */

@@ -107,26 +107,41 @@
     <string name="st_servidor_digite_a_senha">Digite a senha de novo</string>
     <string name="st_servidor_linha" translatable="false">%1$s / %2$s</string>
     <string name="st_servidor_dica">O IP fixo do servidor e o usuário e a senha do Samba. A senha fica guardada só neste aparelho, cifrada.</string>
-    <string name="st_servidor_dica_editar">Troque o que mudou. A senha guardada continua se o campo ficar vazio.</string>
+    <string name="st_servidor_dica_editar">A senha guardada continua a mesma.</string>
     <string name="st_servidor_ip">IP do servidor</string>
     <string name="st_servidor_ip_exemplo" translatable="false">192.168.0.10</string>
     <string name="st_servidor_usuario">Usuário</string>
     <string name="st_servidor_senha">Senha</string>
     <string name="st_servidor_senha_guardada">Senha guardada</string>
-    <string name="st_servidor_compartilhamento">Compartilhamento</string>
+    <string name="st_servidor_compartilhamento">Pasta compartilhada</string>
+    <string name="st_servidor_compartilhamento_explica">É a pasta que o computador libera na rede. As pastas que você adiciona ficam dentro dela.</string>
     <string name="st_servidor_entrar">Entrar</string>
     <string name="st_servidor_entrando">Entrando no servidor…</string>
     <string name="st_servidor_sem_ip">Digite o IP do servidor.</string>
     <string name="st_servidor_ip_invalido">IP inválido. Use só números e pontos, como 192.168.0.10.</string>
-    <string name="st_servidor_sem_compartilhamento">Digite o compartilhamento.</string>
+    <string name="st_servidor_sem_compartilhamento">Digite o nome da pasta compartilhada.</string>
     <string name="st_servidor_nao_responde">O servidor não respondeu. Confira o IP e se ele está ligado e na mesma rede.</string>
     <string name="st_servidor_senha_recusada">Usuário ou senha não conferem.</string>
     <string name="st_servidor_nao_abriu">Não deu para abrir o servidor. Tente de novo.</string>
-    <string name="st_servidor_escolha_compartilhamento">Escolha o compartilhamento</string>
-    <string name="st_servidor_sem_compartilhamentos">Nenhum compartilhamento neste servidor</string>
+    <string name="st_servidor_escolha_compartilhamento">Escolha a pasta compartilhada</string>
+    <string name="st_servidor_sem_compartilhamentos">Nenhuma pasta compartilhada neste servidor</string>
     <string name="st_servidor_salvo">Servidor salvo</string>
     <string name="st_servidor_nao_salvou">Não deu para salvar o servidor.</string>
     <string name="st_servidor_removido">Servidor removido: %1$s</string>
+    <!-- 2.1.3: resumo do Editar servidor, trocar senha, pastas do servidor no Adicionar pasta e IP e usuário lembrados -->
+    <string name="st_servidor_resumo_dica">Escolha o que fazer com este servidor.</string>
+    <string name="st_servidor_sem_usuario">Sem usuário</string>
+    <string name="st_servidor_senha_ok">Guardada neste aparelho, cifrada</string>
+    <string name="st_servidor_sem_senha">Sem senha</string>
+    <string name="st_servidor_adicionar_pasta">Adicionar pasta deste servidor</string>
+    <string name="st_servidor_alterar_dados">Alterar IP ou usuário</string>
+    <string name="st_servidor_trocar_senha">Trocar senha</string>
+    <string name="st_servidor_trocar_senha_dica">A senha nova fica guardada só neste aparelho, cifrada.</string>
+    <string name="st_servidor_senha_nova">Senha nova</string>
+    <string name="st_servidor_sem_senha_nova">Digite a senha nova.</string>
+    <string name="st_servidor_esquecer">Esquecer IP e usuário</string>
+    <string name="st_servidor_esquecido">IP e usuário esquecidos</string>
+    <string name="st_servidor_na_lista">%1$s · %2$s</string>
     <string name="st_remover_servidor_titulo">Remover o servidor?</string>
     <string name="st_remover_servidor_dica">%1$s sai da biblioteca, com a senha e as pastas dele. Os arquivos continuam no servidor; as músicas baixadas ficam no aparelho.</string>
     <string name="st_pasta_downloads_recusada">Essa é a pasta de downloads de Músicas: as músicas dela já entram pelo servidor.</string>

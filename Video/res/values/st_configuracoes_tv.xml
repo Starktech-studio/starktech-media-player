@@ -14,11 +14,11 @@
 
     <!-- Painel da marca da TV (ajuste de 21/11/2026): as novidades valem só para a versão abaixo; outra versão mostra
          st_versao_sem_novidades. A cada versão publicada, trocar as duas -->
-    <string name="st_cfg_novidades_versao" translatable="false">2.1.2</string>
+    <string name="st_cfg_novidades_versao" translatable="false">2.1.3</string>
     <string-array name="st_cfg_novidades">
-        <item>Detalhes do arquivo no player: resolução, tamanho, formato, capítulos e mais</item>
-        <item>Player da TV: Capítulos, Áudio e Legendas à esquerda; próximo capítulo, Zoom e Detalhes à direita</item>
-        <item>Prévias dos capítulos sem as faixas verdes</item>
+        <item>Adicionar pasta mostra o servidor em casa, com as pastas dele para escolher</item>
+        <item>Editar servidor mais claro, com a senha guardada sem aparecer e Trocar senha</item>
+        <item>IP e usuário do servidor lembrados para o próximo cadastro</item>
     </string-array>
 
     <!-- Seções -->

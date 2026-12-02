@@ -457,6 +457,8 @@ public final class Modelo {
         public boolean conectado;
         /** A senha guardada não abriu (backup noutro aparelho): pede de novo no Editar servidor. */
         public boolean precisaDaSenha;
+        /** Há senha guardada (cifrada); false = entra sem senha. */
+        public boolean temSenha;
         /** Caminho da raiz na biblioteca ({@code servidor:<id>}). */
         public String raiz;
     }
