@@ -1,10 +1,10 @@
 # Build — StarkTech Media Player
 
-Build só em Linux: no WSL2 (Ubuntu) do notebook ou no servidor de casa (§1.1). O Gradle chama `make` e scripts bash antes de compilar (`MediaLib/build.gradle:146-155`, `FileCoreLibrary/build.gradle:111-120`). No Windows nativo não roda sem alterar o código do Nova (`make`, `uname`, scripts bash, sem `gradlew.bat`). Build só com autorização.
+Build só em Linux: no servidor de casa (§1.1), pelo GitHub Actions (§8) ou por SSH. O WSL do notebook foi apagado em 02/12/2026. O Gradle chama `make` e scripts bash antes de compilar (`MediaLib/build.gradle:146-155`, `FileCoreLibrary/build.gradle:111-120`). No Windows nativo não roda sem alterar o código do Nova (`make`, `uname`, scripts bash, sem `gradlew.bat`). Build só com autorização.
 
-## 1. Ambiente (WSL Ubuntu 26.04, instalado em 30/10/2026)
+## 1. Ambiente (Ubuntu; o mesmo no servidor de casa)
 
-Em 01/12/2026 o Ubuntu do WSL do notebook sumiu (disco apagado) e foi reinstalado com os pacotes do apt abaixo; o SDK, o NDK, o repo e as chaves (`~/.starktech`, `~/.gradle/gradle.properties`) ainda precisam ser refeitos nele, pelas cópias da pasta `DOCUMENTOS` da gestão.
+Até 02/12/2026 este ambiente ficava também no WSL do notebook (coluna "Onde"); o WSL foi apagado nesse dia, depois de conferido que a assinatura e as chaves estão nos segredos do GitHub e na pasta `DOCUMENTOS` da gestão. Para montar de novo numa máquina Linux, seguir esta tabela.
 
 | Item | Versão | Onde |
 |---|---|---|
@@ -48,15 +48,15 @@ ssh gustavo@192.168.68.112 'cd /srv/dev/starktech-media-player/Video && export A
 
 ## 2. Comando
 
-No WSL:
+No servidor de casa:
 
 ```bash
-cd /mnt/d/Dev/starktech-media-player/Video
+cd /srv/dev/starktech-media-player/Video
 ./gradlew -Puniversal assembleNoamazonDebug
 ```
 
 - `-Puniversal`: um APK com as 4 ABIs e versão fixa (sem a data no nome da versão).
-- Chamado do Windows (`wsl -e bash -lc "…"`), o shell não é interativo e o `~/.bashrc` não exporta as variáveis da seção 1: o Gradle para com "SDK location not found". Exportar `ANDROID_SDK_ROOT` e `ANDROID_HOME` no próprio comando.
+- Chamado por SSH, o shell não é interativo e o `~/.bashrc` não exporta as variáveis da seção 1: o Gradle para com "SDK location not found". Exportar `ANDROID_SDK_ROOT` e `ANDROID_HOME` no próprio comando.
 - Alternativa equivalente ao fluxo do Nova: `make` na raiz (APKs por ABI, versão com data).
 - Antes do Java, o Gradle roda o `make` dos nativos (avos, AudioCompress, libnativehelper, JNI do FileCoreLibrary) com os binários prontos de `native/prebuilt/`.
 - O `assemble…` depende do lint (`Video/build.gradle:355-357`; `abortOnError = true` em `:307`).
@@ -67,7 +67,7 @@ cd /mnt/d/Dev/starktech-media-player/Video
 ```
 
 - Lint completo (comando da seção 2 sem o `-x`): uma vez no fim da F1 (fase I) e de novo na F4 (`docs/backlog.md`).
-- Chave da API do TMDB (desde a F2): fora do repositório, na linha `starktech.tmdb.chave=` do `~/.gradle/gradle.properties` do WSL (permissão 600; o valor fica no documento do TMDB da pasta de gestão). O `MediaLib/build.gradle` (`chaveTmdb()`) a põe no APK na hora do build e nos testes que chamam o TMDB. Sem a linha, o build passa, a chave fica vazia e esses testes são pulados. Trakt e OpenSubtitles: desligados, sem chave (D5 da F2). Nunca gravar a chave no repositório, no `docs/` ou num commit.
+- Chave da API do TMDB (desde a F2): fora do repositório, na linha `starktech.tmdb.chave=` do `~/.gradle/gradle.properties` do servidor de casa (permissão 600; no Actions, vem do segredo `MP_TMDB_CHAVE`; o valor fica no documento do TMDB da pasta de gestão). O `MediaLib/build.gradle` (`chaveTmdb()`) a põe no APK na hora do build e nos testes que chamam o TMDB. Sem a linha, o build passa, a chave fica vazia e esses testes são pulados. Trakt e OpenSubtitles: desligados, sem chave (D5 da F2). Nunca gravar a chave no repositório, no `docs/` ou num commit.
 - Chave de projeto do fanart.tv (foto e fundo de artista, 1.1.1): fora do repositório, na linha `starktech.fanart.chave=` do mesmo `~/.gradle/gradle.properties`, com cópia em `DOCUMENTOS\FANART - STARKTECH MEDIA PLAYER.md` da gestão. O `Video/build.gradle` a põe no APK na hora do build (`st_chave_fanart`). Sem a linha, o build passa e a capa de artista vem só da Wikipédia. Nunca gravar a chave no repositório, no `docs/` ou num commit.
 
 ## 3. Saída e instalação
@@ -142,7 +142,7 @@ Chave definitiva criada em 09/11/2026 (RSA 4096, válida por 100 anos). Toda ver
 | Cópia de segurança | Pasta de gestão, `DOCUMENTOS/ASSINATURA APK - STARKTECH MEDIA PLAYER` (`.jks` e `.md`, com como usar em outra máquina). É o backup dos segredos do GitHub, que não deixa ler de volta: nunca apagar nem mover |
 | Impressão digital (SHA-256) | `D0:9C:83:E8:7C:1A:30:3C:82:5A:F5:99:16:3E:45:96:53:16:A8:3B:FC:BF:F9:2D:DB:10:44:B2:67:BC:58:A6` |
 
-Com o arquivo no WSL, os builds de teste também saem com essa chave. A versão publicada não encolhe o código (`minifyEnabled = false`): o que vai para quem instala é o que foi testado.
+Até 02/12/2026, com o arquivo no WSL, os builds de teste também saíam com essa chave. A versão publicada não encolhe o código (`minifyEnabled = false`): o que vai para quem instala é o que foi testado.
 
 ```bash
 ./gradlew -Puniversal assembleNoamazonRelease
@@ -156,7 +156,7 @@ Publicar uma versão:
 2. No repositório `Starktech-studio/starktech-media-player`, criar uma release `vX.Y.Z` no commit do APK e anexar o APK, com nome sem espaços (`StarkTech-Media-Player-X.Y.Z.apk`), e o `version.json` apontando para ele. O da 1.0.0 está pronto em `apks/version.json`.
 3. O anexo tem de se chamar `version.json`, e a release, ser a mais recente: é o que o endereço do app procura.
 
-O Git do WSL não guarda login: o push usa o gerenciador de credenciais do Windows. A release sai pelo GitHub CLI do Windows, já logado na conta `Starktech-studio`.
+Desde 02/12/2026 a release sai só pelo Publicar do GitHub Actions (§8). O roteiro abaixo é o antigo, do WSL do notebook (apagado), e fica só como registro.
 
 ```bash
 git -c credential.helper= -c 'credential.helper=!"/mnt/c/Program Files/Git/mingw64/bin/git-credential-manager.exe"' push origin main
