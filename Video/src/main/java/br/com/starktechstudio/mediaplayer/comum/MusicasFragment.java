@@ -61,7 +61,8 @@ public class MusicasFragment extends Fragment {
 
     private boolean tv;
     private final TextView[] subabas = new TextView[NOMES.length];
-    private int ativa = ALBUNS;
+    /** 2.1.4: abre em Artistas, a primeira sub-aba. */
+    private int ativa = ARTISTAS;
     private TextView aviso;
     private Button permitir;
     private Button tudoAleatorio;
@@ -99,9 +100,26 @@ public class MusicasFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         Context contexto = requireContext();
         tv = Aparelho.ehTv(contexto);
-        if (savedInstanceState != null) ativa = Math.min(PLAYLISTS, savedInstanceState.getInt(ESTADO_SUBABA, ALBUNS));
+        if (savedInstanceState != null) ativa = Math.min(PLAYLISTS, savedInstanceState.getInt(ESTADO_SUBABA, ARTISTAS));
 
-        LinearLayout pagina = new LinearLayout(contexto);
+        // TV (2.1.4): ↓ do menu de cima entra na sub-aba ativa, e ↑ da grade ou da barra volta a ela. Sem isso a
+        // busca de foco caía na sub-aba que estivesse por cima, e o foco na sub-aba troca a aba mostrada.
+        LinearLayout pagina = new LinearLayout(contexto) {
+            @Override
+            protected boolean onRequestFocusInDescendants(int direcao, Rect anterior) {
+                TextView atual = subabas[ativa];
+                if (tv && direcao == View.FOCUS_DOWN && atual != null && atual.isShown() && atual.requestFocus()) return true;
+                return super.onRequestFocusInDescendants(direcao, anterior);
+            }
+
+            @Override
+            public View focusSearch(View foco, int direcao) {
+                View proximo = super.focusSearch(foco, direcao);
+                TextView atual = subabas[ativa];
+                if (tv && atual != null && ehSubaba(proximo) && !ehSubaba(foco)) return atual;
+                return proximo;
+            }
+        };
         pagina.setOrientation(LinearLayout.VERTICAL);
         int lateral = getResources().getDimensionPixelSize(tv ? R.dimen.st_tv_margem_lateral : R.dimen.st_tablet_margem_h);
         int topo = tv ? Medidas.px(contexto, 44) : getResources().getDimensionPixelSize(R.dimen.st_tablet_margem_v);
@@ -289,6 +307,14 @@ public class MusicasFragment extends Fragment {
 
     private int colunasDeLinhas() {
         return larguraTablet >= Medidas.px(requireContext(), 1800) ? 2 : 1;
+    }
+
+    private boolean ehSubaba(@Nullable View view) {
+        if (view == null) return false;
+        for (TextView subaba : subabas) {
+            if (subaba == view) return true;
+        }
+        return false;
     }
 
     private void trocar(int indice) {

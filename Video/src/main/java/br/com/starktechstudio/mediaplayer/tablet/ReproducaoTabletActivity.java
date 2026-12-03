@@ -53,6 +53,7 @@ import br.com.starktechstudio.mediaplayer.dados.Modelo.TipoFaixa;
 import br.com.starktechstudio.mediaplayer.comum.DoisToques;
 import br.com.starktechstudio.mediaplayer.comum.SequenciaClipes;
 import br.com.starktechstudio.mediaplayer.dados.RepositorioBiblioteca;
+import br.com.starktechstudio.mediaplayer.motor.QuadrosDeCapitulo;
 
 /**
  * Player do tablet (tablet-player.dc.html), tocando o arquivo pelo motor do Nova ({@link Reproducao}): topo
@@ -121,6 +122,8 @@ public class ReproducaoTabletActivity extends AppCompatActivity implements Gesto
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 2.1.4: as prévias dos capítulos param e deixam o chip de vídeo só para o player
+        QuadrosDeCapitulo.playerAbriu();
         passouPelaMiniatura = savedInstanceState != null && savedInstanceState.getBoolean(ESTADO_PASSOU_PELA_MINIATURA);
         // O que ficou na miniatura fecha e grava a posição antes de abrir o novo
         if (aberta != null) aberta.fecharMiniatura();
@@ -324,6 +327,7 @@ public class ReproducaoTabletActivity extends AppCompatActivity implements Gesto
     protected void onDestroy() {
         soltarMotor();
         if (aberta == this) aberta = null;
+        QuadrosDeCapitulo.playerFechou();
         super.onDestroy();
     }
 

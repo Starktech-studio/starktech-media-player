@@ -60,6 +60,16 @@ public class QuadrosDeCapituloTest {
         assertFalse(QuadrosDeCapitulo.comFaixasVerdes(pontos, largura, altura));
     }
 
+    @Test
+    public void reservaDoAndroidSoAte1080p() {
+        assertFalse(QuadrosDeCapitulo.acimaDe1080p(1920, 1080));
+        assertFalse(QuadrosDeCapitulo.acimaDe1080p(1920, 1088));
+        assertFalse(QuadrosDeCapitulo.acimaDe1080p(1080, 1920));
+        assertTrue(QuadrosDeCapitulo.acimaDe1080p(3840, 2160));
+        assertTrue(QuadrosDeCapitulo.acimaDe1080p(2560, 1440));
+        assertTrue(QuadrosDeCapitulo.acimaDe1080p(2160, 3840));
+    }
+
     private static int[] cena(int largura, int altura) {
         int[] pontos = new int[largura * altura];
         java.util.Arrays.fill(pontos, CENA);

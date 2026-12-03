@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Quadro do começo de cada capítulo (2.0.1): a prévia dos cartões de capítulo de filmes, desenhos e shows, no
@@ -39,6 +40,11 @@ import java.util.concurrent.Executors;
  * 2.1.2: quadro estragado (faixas verdes de vídeo de TV gravado, cujo ponto de busca não traz a imagem inteira) não
  * fica: tenta a reserva do Android e mais dois pontos à frente ({@link #momentosMs}); sem nenhum bom, fica o número.
  * Os quadros da 2.0.1 a 2.1.1 (pasta {@code capitulos}, alguns estragados) são apagados e feitos de novo.
+ * <p>
+ * 2.1.4: a reserva do Android decodifica no chip de vídeo do aparelho, o mesmo que o player usa. Em vídeo acima de
+ * 1080p ({@link #acimaDe1080p}) ela não é usada, e com o player aberto ({@link #playerAbriu}) nenhum quadro é feito:
+ * com o chip ocupado, o motor do player caía no processador (software) e o 4K travava. Capítulo que não deu quadro
+ * não é tentado de novo até o app abrir outra vez.
  */
 public final class QuadrosDeCapitulo {
 
@@ -80,8 +86,40 @@ public final class QuadrosDeCapitulo {
     private static volatile Handler tela;
     /** Vídeos que não deram nenhum quadro nesta abertura do app (formato que o motor não lê, arquivo estragado). */
     private static final Set<String> SEM_QUADRO = ConcurrentHashMap.newKeySet();
+    /** 2.1.4: capítulos (vídeo + começo) que não deram quadro bom nesta abertura do app. */
+    private static final Set<String> CAPITULO_SEM_QUADRO = ConcurrentHashMap.newKeySet();
+    /** 2.1.4: players abertos agora; com algum aberto, a fila para (o chip de vídeo fica só com o player). */
+    private static final AtomicInteger PLAYERS_ABERTOS = new AtomicInteger();
+    /** Largura e altura acima das quais o vídeo é maior que 1080p (com folga para 1920 × 1088). */
+    static final int LARGURA_1080P = 1920;
+    static final int ALTURA_1080P = 1088;
 
     private QuadrosDeCapitulo() {}
+
+    /** O player abriu (onCreate): a fila para no próximo ponto e não usa o chip de vídeo. */
+    public static void playerAbriu() {
+        PLAYERS_ABERTOS.incrementAndGet();
+    }
+
+    /** O player fechou (onDestroy). */
+    public static void playerFechou() {
+        PLAYERS_ABERTOS.updateAndGet(n -> Math.max(0, n - 1));
+    }
+
+    private static boolean playerAberto() {
+        return PLAYERS_ABERTOS.get() > 0;
+    }
+
+    /** Vídeo maior que 1080p (4K): a reserva do Android fica de fora (ela ocupa o chip de vídeo). */
+    static boolean acimaDe1080p(int largura, int altura) {
+        int maior = Math.max(largura, altura);
+        int menor = Math.min(largura, altura);
+        return maior > LARGURA_1080P || menor > ALTURA_1080P;
+    }
+
+    private static String chaveDoCapitulo(String caminho, int inicioSegundos) {
+        return caminho + '#' + inicioSegundos;
+    }
 
     /**
      * Onde fica o quadro do capítulo que começa em {@code inicioSegundos}. Pode ainda não existir: a tela carrega a
@@ -202,6 +240,7 @@ public final class QuadrosDeCapitulo {
         if (!pasta.isDirectory() && !pasta.mkdirs()) return;
         List<Integer> faltam = new ArrayList<>();
         for (int i = 0; i < inicios.length; i++) {
+            if (CAPITULO_SEM_QUADRO.contains(chaveDoCapitulo(caminho, inicios[i]))) continue;
             if (!new File(pasta, nome(caminho, inicios[i])).isFile()) faltam.add(i);
         }
         if (faltam.isEmpty()) return;
@@ -213,15 +252,19 @@ public final class QuadrosDeCapitulo {
         int feitos = 0;
         try {
             for (int i : faltam) {
-                if (pedido.cancelado) return;
+                if (pedido.cancelado || playerAberto()) return;
                 int fim = i + 1 < inicios.length ? inicios[i + 1] : duracao;
                 Bitmap quadro = null;
                 for (long ponto : momentosMs(inicios[i], fim)) {
-                    if (pedido.cancelado) return;
+                    if (pedido.cancelado || playerAberto()) return;
                     quadro = leitor.quadro(ponto * 1000L);
                     if (quadro != null) break;
                 }
-                if (quadro == null) continue;
+                if (quadro == null) {
+                    // Com o player aberto no meio, a reserva nem foi tentada: fica para a próxima vez
+                    if (!playerAberto()) CAPITULO_SEM_QUADRO.add(chaveDoCapitulo(caminho, inicios[i]));
+                    continue;
+                }
                 File destino = new File(pasta, nome(caminho, inicios[i]));
                 if (!gravar(quadro, destino)) continue;
                 feitos++;
@@ -303,6 +346,8 @@ public final class QuadrosDeCapitulo {
         private MediaMetadataRetriever android;
         private boolean androidAberto;
         private boolean androidFalhou;
+        /** 2.1.4: vídeo acima de 1080p, pelo tamanho que o motor deu (dados do arquivo ou o próprio quadro). */
+        private boolean grande;
 
         Leitor(Context contexto, String endereco, boolean local) {
             this.contexto = contexto;
@@ -312,10 +357,24 @@ public final class QuadrosDeCapitulo {
 
         /** Um quadro bom ou nulo: o estragado ({@link #estragado}) é descartado e a reserva tenta o mesmo ponto. */
         Bitmap quadro(long momentoUs) {
-            Bitmap quadro = bom(doMotor(momentoUs));
-            // A reserva do Android lê só o arquivo do aparelho; no servidor, só o motor
-            if (quadro == null && local) quadro = bom(doAndroid(momentoUs));
+            Bitmap doMotor = doMotor(momentoUs);
+            if (doMotor != null && acimaDe1080p(doMotor.getWidth(), doMotor.getHeight())) grande = true;
+            Bitmap quadro = bom(doMotor);
+            // A reserva do Android lê só o arquivo do aparelho; no servidor, só o motor. Em 4K ou com o player
+            // aberto, nunca (2.1.4): ela ocupa o chip de vídeo do player
+            if (quadro == null && local && !grande && !playerAberto()) quadro = bom(doAndroid(momentoUs));
             return quadro;
+        }
+
+        /** Tamanho pelos dados do arquivo, logo depois de abrir; sem eles, fica o do primeiro quadro. */
+        private void lerTamanho() {
+            try {
+                int largura = Integer.parseInt(String.valueOf(motor.extractMetadata(IMediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)).trim());
+                int altura = Integer.parseInt(String.valueOf(motor.extractMetadata(IMediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)).trim());
+                if (acimaDe1080p(largura, altura)) grande = true;
+            } catch (RuntimeException ignorado) {
+                // sem os dados: decide pelo quadro
+            }
         }
 
         @Nullable
@@ -332,6 +391,7 @@ public final class QuadrosDeCapitulo {
                     if (motor == null) motor = MediaFactory.createMetadataRetriever(contexto);
                     motor.setDataSource(endereco);
                     motorAberto = true;
+                    lerTamanho();
                 }
                 return motor.getFrameAtTime(momentoUs);
             } catch (Exception e) {

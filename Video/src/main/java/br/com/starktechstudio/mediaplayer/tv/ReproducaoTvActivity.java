@@ -39,6 +39,7 @@ import androidx.core.content.ContextCompat;
 import br.com.starktechstudio.mediaplayer.comum.DoisToques;
 import br.com.starktechstudio.mediaplayer.comum.SequenciaClipes;
 import br.com.starktechstudio.mediaplayer.dados.RepositorioBiblioteca;
+import br.com.starktechstudio.mediaplayer.motor.QuadrosDeCapitulo;
 
 /**
  * Player da TV (tv-player.dc.html), tocando o arquivo pelo motor do Nova ({@link Reproducao}): topo com o título e o
@@ -107,6 +108,8 @@ public class ReproducaoTvActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 2.1.4: as prévias dos capítulos param e deixam o chip de vídeo só para o player
+        QuadrosDeCapitulo.playerAbriu();
         reproducao = Reproducao.abrir(this, getIntent().getStringExtra(Navegacao.EXTRA_ID),
                 getIntent().getIntExtra(Navegacao.EXTRA_CAPITULO, Navegacao.DE_ONDE_PAROU),
                 getString(R.string.st_temporada_episodio));
@@ -237,6 +240,7 @@ public class ReproducaoTvActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         if (reproducao != null) reproducao.liberar();
+        QuadrosDeCapitulo.playerFechou();
         super.onDestroy();
     }
 

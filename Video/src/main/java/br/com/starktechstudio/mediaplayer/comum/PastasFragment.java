@@ -364,11 +364,12 @@ public class PastasFragment extends Fragment {
         cabeca.addView(editar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Medidas.px(contexto, 48)));
         TextView remover = segmento(contexto, getString(R.string.st_remover_servidor), R.color.st_selo_sem_hd_texto,
                 "servidor:" + servidor.id + ":remover", () -> ServidorActivity.abrirRemover(requireActivity(), servidor.id));
+        destacarRemover(contexto, remover);
         remover.setId(View.generateViewId());
         remover.setNextFocusRightId(remover.getId());
         if (primeira) remover.setNextFocusUpId(R.id.st_pastas_adicionar);
         LinearLayout.LayoutParams lpRemover = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Medidas.px(contexto, 48));
-        lpRemover.setMarginStart(Medidas.px(contexto, 4));
+        lpRemover.setMarginStart(Medidas.px(contexto, 8));
         cabeca.addView(remover, lpRemover);
         LinearLayout.LayoutParams lpCabeca = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpCabeca.topMargin = espacoAntes ? Medidas.px(contexto, 24) : 0;
@@ -386,6 +387,14 @@ public class PastasFragment extends Fragment {
     }
 
     /** Botão pequeno do cabeçalho do servidor, no visual do Remover das pastas (48 px, Inter 800). */
+    /** 2.1.4: Remover (pasta ou servidor) com fundo e borda vermelhos e a lixeira, para não se confundir com as outras opções. */
+    private static void destacarRemover(Context contexto, TextView remover) {
+        remover.setBackgroundResource(R.drawable.st_segmento_perigo);
+        remover.setPadding(Medidas.px(contexto, 16), 0, Medidas.px(contexto, 18), 0);
+        remover.setCompoundDrawablePadding(Medidas.px(contexto, 8));
+        Icones.noTexto(remover, R.drawable.st_ic_lixeira, Medidas.px(contexto, 18));
+    }
+
     private TextView segmento(Context contexto, String texto, int cor, String marca, Runnable acao) {
         TextView botao = Textos.novo(contexto, texto, R.font.st_inter_extrabold, 17, cor);
         botao.setBackgroundResource(R.drawable.st_segmento);
@@ -524,9 +533,8 @@ public class PastasFragment extends Fragment {
         }
         // Remover (em vermelho): tira a pasta da biblioteca, depois de confirmar
         TextView remover = Textos.novo(contexto, getString(R.string.st_remover), R.font.st_inter_extrabold, 17, R.color.st_selo_sem_hd_texto);
-        remover.setBackgroundResource(R.drawable.st_segmento);
         remover.setGravity(Gravity.CENTER);
-        remover.setPadding(Medidas.px(contexto, 15), 0, Medidas.px(contexto, 15), 0);
+        destacarRemover(contexto, remover);
         remover.setFocusable(true);
         remover.setClickable(true);
         remover.setTag(p.id + ":remover");
