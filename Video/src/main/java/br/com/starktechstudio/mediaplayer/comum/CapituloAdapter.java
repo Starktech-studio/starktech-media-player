@@ -34,8 +34,13 @@ import br.com.starktechstudio.mediaplayer.motor.QuadrosDeCapitulo;
  * Prévia (2.0.1): o quadro do começo do capítulo no lugar do número ({@link QuadrosDeCapitulo}); o
  * Detalhe faz os que faltam, fora da tela, e o player só mostra os já feitos. O quadro que chega entra
  * direto no item dele, sem refazer a lista (o foco da TV não sai do lugar).
+ * 2.1.5: prévias desligadas ({@link #PREVIAS}): ficam só o número e o nome, mais leve, e nada disputa o
+ * chip de vídeo com o player.
  */
 public class CapituloAdapter extends RecyclerView.Adapter<CapituloAdapter.Item> {
+
+    /** 2.1.5: sem prévia em imagem nos capítulos (pedido do Gustavo, 03/12/2026); true volta a fazer e mostrar. */
+    static final boolean PREVIAS = false;
 
     /** Capítulo escolhido (OK na TV, toque no tablet). */
     public interface AoEscolher {
@@ -108,7 +113,7 @@ public class CapituloAdapter extends RecyclerView.Adapter<CapituloAdapter.Item> 
     @Nullable
     public static QuadrosDeCapitulo.Pedido pedirQuadros(Context contexto, @Nullable String video, List<Capitulo> capitulos,
                                                         int duracaoSegundos, Collection<Item> itens) {
-        if (video == null || capitulos.isEmpty()) return null;
+        if (!PREVIAS || video == null || capitulos.isEmpty()) return null;
         int[] inicios = new int[capitulos.size()];
         for (int i = 0; i < inicios.length; i++) inicios[i] = capitulos.get(i).inicioSegundos;
         return QuadrosDeCapitulo.pedir(contexto, video, inicios, duracaoSegundos, (inicio, arquivo) -> {
@@ -198,6 +203,7 @@ public class CapituloAdapter extends RecyclerView.Adapter<CapituloAdapter.Item> 
          * já existe ({@link QuadrosDeCapitulo}); com ela, o número some; sem ela, fica o número sobre a cor.
          */
         public void vincular(Capitulo c, int atual, @Nullable String video) {
+            if (!PREVIAS) video = null;
             capitulo = c;
             this.video = video;
             Context contexto = itemView.getContext();

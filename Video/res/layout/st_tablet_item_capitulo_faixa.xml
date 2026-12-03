@@ -1,21 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Copyright 2026 StarkTech Studio. Todos os direitos reservados. -->
 <!--
-     Capítulo na faixa do player do tablet (CapituloAdapter), tablet-player.dc.html: miniatura
-     176x99 com o número (o atual com contorno azul de 3 px), nome e início. Toque leva ao capítulo.
+     Capítulo na faixa do player do tablet (CapituloAdapter). Desde a 2.1.5, um chip baixo só com o
+     número e o nome (sem prévia em imagem e sem o início); o atual com contorno azul. Toque leva ao capítulo.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="@dimen/st_tablet_rep_capitulo_largura"
-    android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground"
-    android:orientation="vertical">
+    android:layout_width="wrap_content"
+    android:layout_height="@dimen/st_tablet_rep_capitulo_altura"
+    android:background="@drawable/st_fundo_capitulo_faixa"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingEnd="12dp">
 
     <FrameLayout
         android:id="@+id/st_capitulo_miniatura"
-        android:layout_width="@dimen/st_tablet_rep_capitulo_largura"
-        android:layout_height="@dimen/st_tablet_rep_capitulo_altura"
-        android:duplicateParentState="true"
-        android:foreground="@drawable/st_contorno_capitulo_atual">
+        android:layout_width="@dimen/st_tablet_rep_capitulo_numero"
+        android:layout_height="@dimen/st_tablet_rep_capitulo_numero">
 
         <TextView
             android:id="@+id/st_capitulo_numero"
@@ -31,19 +32,17 @@
     <TextView
         android:id="@+id/st_capitulo_nome"
         style="@style/StarkTech.Texto.Botao"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginStart="8dp"
         android:ellipsize="end"
+        android:maxWidth="@dimen/st_tablet_rep_capitulo_largura"
         android:singleLine="true"
         android:textSize="@dimen/st_tablet_texto_rep_item_nome" />
 
     <TextView
         android:id="@+id/st_capitulo_tempo"
-        style="@style/StarkTech.Texto.Forte"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textColor="@color/st_texto_apagado"
-        android:textSize="@dimen/st_tablet_texto_rep_item_tempo" />
+        android:visibility="gone" />
 </LinearLayout>

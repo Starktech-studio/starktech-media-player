@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// Modificado por StarkTech Studio em 2026
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -185,6 +187,65 @@ static int map_color_range(int color_range)
     }
 }
 
+// Modificado por StarkTech Studio em 2026: formato montado aqui, com ou sem as dicas
+// "operating-rate" e "priority" (ver a nova tentativa em sfdec_init).
+static AMediaFormat *build_format(sfdec_priv_t *sfdec, const char *mime_type,
+            int64_t duration_us, int input_size,
+            int color_primaries, int color_trc, int color_space, int color_range,
+            bool hints)
+{
+    AMediaFormat *format = AMediaFormat_new();
+    if (format == NULL)
+        return NULL;
+
+    AMediaFormat_setString(format, "mime", mime_type);
+    if (duration_us > 0)
+        AMediaFormat_setInt64(format, "durationUs", duration_us);
+    AMediaFormat_setInt32(format, "width", sfdec->width);
+    AMediaFormat_setInt32(format, "height", sfdec->height);
+    if (input_size > 0)
+        AMediaFormat_setInt32(format, "max-input-size", input_size);
+
+    // "low-latency" is intended for camera/conference pipelines; leaving it off for local video playback to avoid vendor-specific modes.
+    // AMediaFormat_setInt32(format, "low-latency", 1);
+
+    // Playback speed hint = video fps * playback speed (ceil)
+    if (hints && sfdec->video_frame_rate_den && sfdec->video_frame_rate_num) {
+        int64_t rate_num = (int64_t)sfdec->video_frame_rate_num * sfdec->playback_speed_num;
+        int64_t rate_den = (int64_t)sfdec->video_frame_rate_den * sfdec->playback_speed_den;
+        if (rate_den > 0) {
+            int operating_rate = (int)((rate_num + rate_den - 1) / rate_den);
+            if (operating_rate > 0)
+                AMediaFormat_setInt32(format, "operating-rate", operating_rate);
+        }
+    }
+
+    // Priority hint (0 = realtime priority)
+    if (hints)
+        AMediaFormat_setInt32(format, "priority", 0);
+
+    // Set color metadata for HDR/color space signaling
+    {
+        int android_transfer = map_color_transfer(color_trc);
+        int android_standard = map_color_standard(color_primaries, color_space);
+        int android_range = map_color_range(color_range);
+        if (android_transfer) {
+            AMediaFormat_setInt32(format, "color-transfer", android_transfer);
+            LOG("color-transfer: %d (from trc %d)", android_transfer, color_trc);
+        }
+        if (android_standard) {
+            AMediaFormat_setInt32(format, "color-standard", android_standard);
+            LOG("color-standard: %d (from pri %d spc %d)", android_standard, color_primaries, color_space);
+        }
+        if (android_range) {
+            AMediaFormat_setInt32(format, "color-range", android_range);
+            LOG("color-range: %d (from range %d)", android_range, color_range);
+        }
+    }
+
+    return format;
+}
+
 static sfdec_priv_t *sfdec_init(sfdec_codec_t codec,
             sfdec_flags_t flags,
             int *width, int *height, int rotation,
@@ -236,54 +297,29 @@ static sfdec_priv_t *sfdec_init(sfdec_codec_t codec,
     }
     CHECK(sfdec->mCodec != NULL);
 
-    sfdec->mFormat = AMediaFormat_new();
+    sfdec->mFormat = build_format(sfdec, mime_type, duration_us, input_size,
+            color_primaries, color_trc, color_space, color_range, true);
     CHECK(sfdec->mFormat != NULL);
 
-    AMediaFormat_setString(sfdec->mFormat, "mime", mime_type);
-    if (duration_us > 0)
-        AMediaFormat_setInt64(sfdec->mFormat, "durationUs", duration_us);
-    AMediaFormat_setInt32(sfdec->mFormat, "width", sfdec->width);
-    AMediaFormat_setInt32(sfdec->mFormat, "height", sfdec->height);
-    if (input_size > 0)
-        AMediaFormat_setInt32(sfdec->mFormat, "max-input-size", input_size);
-
-    // "low-latency" is intended for camera/conference pipelines; leaving it off for local video playback to avoid vendor-specific modes.
-    // AMediaFormat_setInt32(sfdec->mFormat, "low-latency", 1);
-
-    // Playback speed hint = video fps * playback speed (ceil)
-    if (sfdec->video_frame_rate_den && sfdec->video_frame_rate_num) {
-        int64_t rate_num = (int64_t)sfdec->video_frame_rate_num * sfdec->playback_speed_num;
-        int64_t rate_den = (int64_t)sfdec->video_frame_rate_den * sfdec->playback_speed_den;
-        if (rate_den > 0) {
-            int operating_rate = (int)((rate_num + rate_den - 1) / rate_den);
-            if (operating_rate > 0)
-                AMediaFormat_setInt32(sfdec->mFormat, "operating-rate", operating_rate);
-        }
-    }
-
-    // Priority hint (0 = realtime priority)
-    AMediaFormat_setInt32(sfdec->mFormat, "priority", 0);
-
-    // Set color metadata for HDR/color space signaling
-    {
-        int android_transfer = map_color_transfer(color_trc);
-        int android_standard = map_color_standard(color_primaries, color_space);
-        int android_range = map_color_range(color_range);
-        if (android_transfer) {
-            AMediaFormat_setInt32(sfdec->mFormat, "color-transfer", android_transfer);
-            LOG("color-transfer: %d (from trc %d)", android_transfer, color_trc);
-        }
-        if (android_standard) {
-            AMediaFormat_setInt32(sfdec->mFormat, "color-standard", android_standard);
-            LOG("color-standard: %d (from pri %d spc %d)", android_standard, color_primaries, color_space);
-        }
-        if (android_range) {
-            AMediaFormat_setInt32(sfdec->mFormat, "color-range", android_range);
-            LOG("color-range: %d (from range %d)", android_range, color_range);
-        }
-    }
-
     err = AMediaCodec_configure(sfdec->mCodec, sfdec->mFormat, sfdec->mNativeWindow, NULL, 0);
+    if (err != AMEDIA_OK) {
+        // StarkTech: com prioridade de tempo real, o chip recusa o vídeo acima da taxa que ele
+        // declara (ex.: 4K a 60 fps num chip de 4K a 30) e o player caía no processador.
+        // Nova tentativa no mesmo chip, sem as dicas.
+        LOG("configure failed (%d) with operating-rate/priority, retrying without them", (int)err);
+        AMediaCodec_delete(sfdec->mCodec);
+        AMediaFormat_delete(sfdec->mFormat);
+        sfdec->mFormat = NULL;
+        if (codec_name)
+            sfdec->mCodec = AMediaCodec_createCodecByName(codec_name);
+        else
+            sfdec->mCodec = AMediaCodec_createDecoderByType(mime_type);
+        CHECK(sfdec->mCodec != NULL);
+        sfdec->mFormat = build_format(sfdec, mime_type, duration_us, input_size,
+                color_primaries, color_trc, color_space, color_range, false);
+        CHECK(sfdec->mFormat != NULL);
+        err = AMediaCodec_configure(sfdec->mCodec, sfdec->mFormat, sfdec->mNativeWindow, NULL, 0);
+    }
     CHECK_STATUS(err);
 
     err = AMediaCodec_start(sfdec->mCodec);

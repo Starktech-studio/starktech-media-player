@@ -375,16 +375,18 @@
     <dimen name="st_tablet_rep_botao_icone">24dp</dimen>
     <dimen name="st_tablet_rep_pausar">76dp</dimen>
     <dimen name="st_tablet_rep_botao_espaco">10dp</dimen>
-    <dimen name="st_tablet_rep_capitulo_largura">176dp</dimen>
-    <dimen name="st_tablet_rep_capitulo_altura">99dp</dimen>
-    <dimen name="st_tablet_rep_capitulo_espaco">16dp</dimen>
+    <!-- 2.1.5: chip só com número e nome (largura = limite do nome) -->
+    <dimen name="st_tablet_rep_capitulo_largura">180dp</dimen>
+    <dimen name="st_tablet_rep_capitulo_altura">40dp</dimen>
+    <dimen name="st_tablet_rep_capitulo_numero">28dp</dimen>
+    <dimen name="st_tablet_rep_capitulo_espaco">8dp</dimen>
     <!-- Janela Detalhes do arquivo (2.1.2): margem dos lados (larga no tablet deitado, ver values-w960dp) -->
     <dimen name="st_tablet_rep_detalhes_margem">24dp</dimen>
     <dimen name="st_tablet_texto_rep_titulo">32sp</dimen>
     <dimen name="st_tablet_texto_rep_sub">16sp</dimen>
     <dimen name="st_tablet_texto_rep_capitulos">15sp</dimen>
-    <dimen name="st_tablet_texto_rep_item_numero">16sp</dimen>
-    <dimen name="st_tablet_texto_rep_item_nome">14sp</dimen>
+    <dimen name="st_tablet_texto_rep_item_numero">13sp</dimen>
+    <dimen name="st_tablet_texto_rep_item_nome">13sp</dimen>
     <dimen name="st_tablet_texto_rep_item_tempo">12sp</dimen>
     <dimen name="st_tablet_texto_rep_tempo">15sp</dimen>
     <dimen name="st_tablet_texto_rep_proximo">14sp</dimen>

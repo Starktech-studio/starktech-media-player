@@ -30,15 +30,16 @@ import br.com.starktechstudio.mediaplayer.dados.RepositorioBiblioteca;
  * fundo animado, o ícone do app no centro, "StarkTech" branco e "Media Player" amarelo #E8AA30
  * (como no banner), "Carregando biblioteca…" e, no rodapé, "StarkTech Studio®" e a versão.
  * Fica por cima da tela principal enquanto a biblioteca carrega (fora da tela); some quando ela
- * fica pronta — ao menos 0,7 s, para não piscar, e no máximo 2 s, contados do primeiro quadro em
+ * fica pronta — ao menos 2 s, para dar tempo de ler o nome e a versão (antes da 2.1.5, 0,7 s, e no
+ * tablet ela só piscava depois do ícone do sistema), e no máximo 3 s, contados do primeiro quadro em
  * que a tela aparece. Com "remover animações",
  * aparece e some sem animação. Enquanto está na tela, segura os toques; as teclas da TV a tela
  * principal segura por {@link #aberta()}.
  */
 public final class TelaCarregamento {
 
-    static final long MINIMO_MS = 700;
-    static final long MAXIMO_MS = 2000;
+    static final long MINIMO_MS = 2000;
+    static final long MAXIMO_MS = 3000;
     private static final long FADE_MS = 250;
 
     private final Handler relogio = new Handler(Looper.getMainLooper());
