@@ -1,5 +1,6 @@
 /*
  * Copyright 2017 Archos SA
+ * Modificado por StarkTech Studio em 2026
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -263,6 +264,12 @@ typedef struct priv {
 	int pts_input_seen;
 	int pts_input_last;
 	int pts_repair_logged;
+	// StarkTech (2.1.6): HEVC de GOP aberto. Depois de abrir ou de um salto, os quadros RASL do
+	// primeiro CRA apontam para quadros que o decodificador nunca recebeu; ver hevc_drop_rasl().
+	int hevc_irap_filter;
+	int hevc_wait_irap;
+	int hevc_skip_rasl;
+	int hevc_rasl_dropped;
 	int input_eos;
 	int output_eos;
 	INT64 presentation_end_ns;
@@ -3011,6 +3018,11 @@ retry_decoder_open:
 	p->pts_input_seen = 0;
 	p->pts_input_last = INT_MIN;
 	p->pts_repair_logged = 0;
+	p->hevc_irap_filter = effective_format == VIDEO_FORMAT_HEVC ||
+		effective_format == VIDEO_FORMAT_DOLBY_VISION;
+	p->hevc_wait_irap = 1;
+	p->hevc_skip_rasl = 0;
+	p->hevc_rasl_dropped = 0;
 	p->input_eos = p->output_eos = 0;
 	p->presentation_end_ns = 0;
 	if( p->repair_decode_order_pts ) {
@@ -3197,6 +3209,56 @@ DBGCV CLOG("stop thread done");
  	return 0;
 }
 
+// StarkTech (2.1.6): tipo do primeiro NAL de imagem (VCL, tipos 0 a 31) de uma unidade de acesso
+// HEVC em Annex B; -1 se não achar.
+static int hevc_first_vcl_type(const UCHAR *d, int size)
+{
+	int i;
+	for( i = 0; i + 3 < size; i++ ) {
+		if( d[i] == 0 && d[i + 1] == 0 && d[i + 2] == 1 ) {
+			int type = (d[i + 3] >> 1) & 0x3f;
+			if( type < 32 )
+				return type;
+			i += 3;
+		}
+	}
+	return -1;
+}
+
+// StarkTech (2.1.6): 1 = não entregar este quadro ao MediaCodec.
+// Num arquivo HEVC de GOP aberto, o salto (ou a retomada "de onde parou") cai num CRA, e os
+// quadros RASL que vêm logo depois dependem de quadros anteriores ao salto. A norma manda
+// descartar esses quadros; alguns chips, em vez disso, devolvem erro, e o motor passava a
+// reprodução inteira para o processador (software). Aqui o descarte é feito antes do chip.
+// Só vale do primeiro ponto de entrada depois de abrir ou do flush até o ponto de entrada seguinte.
+// Chamar com p->locked.mtx preso.
+static int hevc_drop_rasl_l(priv_t *p, const UCHAR *d, int size)
+{
+	if( !p->hevc_irap_filter || !d || size < 5 )
+		return 0;
+	int type = hevc_first_vcl_type(d, size);
+	if( type < 0 )
+		return 0;
+	if( type >= 16 && type <= 23 ) {
+		// IRAP: BLA_W_LP (16) e CRA (21) podem ter RASL; IDR e os outros BLA, não
+		if( p->hevc_wait_irap ) {
+			p->hevc_wait_irap = 0;
+			p->hevc_skip_rasl = (type == 16 || type == 21);
+			p->hevc_rasl_dropped = 0;
+		} else {
+			if( p->hevc_skip_rasl && p->hevc_rasl_dropped )
+				CLOG("hevc: %d RASL descartados depois do ponto de entrada", p->hevc_rasl_dropped);
+			p->hevc_skip_rasl = 0;
+		}
+		return 0;
+	}
+	if( p->hevc_skip_rasl && (type == 8 || type == 9) ) {
+		p->hevc_rasl_dropped++;
+		return 1;
+	}
+	return 0;
+}
+
 static int videodec_dec_in(STREAM_DEC_VIDEO *dec, VIDEO_FRAME **data_frame, int *pdecoded, int *ptime)
 {
 	priv_t *p = (priv_t *) dec->priv;
@@ -3219,6 +3281,13 @@ CLOG("error!");
 	pthread_mutex_lock(&p->locked.mtx);
 	if( !p->locked.run || has_state_l(p, THREAD_STATE_FLUSHING) ) {
 		pthread_mutex_unlock(&p->locked.mtx);
+		return 0;
+	}
+	if( hevc_drop_rasl_l(p, (const UCHAR *)d->data[0], d->size) ) {
+		// consumido sem ir ao decodificador: não entra nas filas de tempo
+		pthread_mutex_unlock(&p->locked.mtx);
+		if (pdecoded)
+			*pdecoded = d->size;
 		return 0;
 	}
 	add_state_l(p, THREAD_STATE_WRITING);
@@ -3375,6 +3444,8 @@ DBGCV	CLOG();
 	p->pts_input_seen = 0;
 	p->pts_input_last = INT_MIN;
 	p->pts_repair_logged = 0;
+	p->hevc_wait_irap = 1;
+	p->hevc_skip_rasl = 0;
 	int codec_flushed = sfdec_flush(p->sfdec) == 0;
 	if (!codec_flushed) p->locked.error = 1;
 	p->input_eos = p->output_eos = 0;

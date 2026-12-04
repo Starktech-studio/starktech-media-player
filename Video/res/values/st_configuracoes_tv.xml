@@ -14,12 +14,11 @@
 
     <!-- Painel da marca da TV (ajuste de 21/11/2026): as novidades valem só para a versão abaixo; outra versão mostra
          st_versao_sem_novidades. A cada versão publicada, trocar as duas -->
-    <string name="st_cfg_novidades_versao" translatable="false">2.1.5</string>
+    <string name="st_cfg_novidades_versao" translatable="false">2.1.6</string>
     <string-array name="st_cfg_novidades">
-        <item>Capítulos sem prévia em imagem: só o número e o nome, mais leve</item>
-        <item>Capítulos do player do tablet num chip pequeno, sem tomar a tela</item>
-        <item>Tela de carregamento com o nome e a versão por 2 segundos</item>
-        <item>Vídeo 4K a 60 quadros: nova tentativa no chip de vídeo antes de ir para o processador</item>
+        <item>Detalhes do arquivo: vídeo que cai no processador mostra o motivo na Decodificação</item>
+        <item>Vídeo 4K: erro passageiro do chip de vídeo não manda mais o resto do vídeo para o processador</item>
+        <item>Vídeo HEVC de GOP aberto: abrir e saltar sem os quadros que o chip de vídeo não monta</item>
     </string-array>
 
     <!-- Seções -->

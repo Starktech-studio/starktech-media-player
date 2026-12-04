@@ -53,6 +53,7 @@ import br.com.starktechstudio.mediaplayer.motor.EfeitosDeAudio;
 import br.com.starktechstudio.mediaplayer.motor.Faixas;
 import br.com.starktechstudio.mediaplayer.motor.LegendaExterna;
 import br.com.starktechstudio.mediaplayer.motor.LegendasNoIndice;
+import br.com.starktechstudio.mediaplayer.motor.MotivoDoSoftware;
 import br.com.starktechstudio.mediaplayer.musica.Tocador;
 
 /**
@@ -360,6 +361,52 @@ public final class Reproducao implements Player.Listener {
         return meta == null ? null : meta.getVideoTrack();
     }
 
+    // ---- Por que o vídeo está no processador (2.1.6) ----
+
+    /** O motivo guardado na hora em que o vídeo apareceu no processador; nulo enquanto não leu. */
+    @Nullable
+    private volatile MotivoDoSoftware.Motivo motivoGuardado;
+    private volatile boolean lendoMotivo;
+
+    /** A decodificação "No processador" foi escolhida em Configurações (não foi o chip que recusou). */
+    public boolean softwareEscolhido() {
+        return Preferencias.indice(contexto, Preferencias.Item.DECODIFICACAO) == 1;
+    }
+
+    /**
+     * O vídeo apareceu no processador: guarda o motivo já, enquanto as linhas do motor ainda estão no registro
+     * ({@link MotivoDoSoftware}). Fora da thread da tela.
+     */
+    private void guardarMotivoDoSoftware() {
+        VideoMetadata.VideoTrack faixa = faixaDeVideo();
+        if (faixa == null || faixa.decoder != LibAvos.MP_DECODER_SW || lendoMotivo || softwareEscolhido()) return;
+        lendoMotivo = true;
+        Thread leitura = new Thread(() -> {
+            try {
+                MotivoDoSoftware.Motivo lido = MotivoDoSoftware.ler(5000);
+                if (lido.causa != MotivoDoSoftware.Causa.NENHUMA) motivoGuardado = lido;
+            } finally {
+                lendoMotivo = false;
+            }
+        }, "st-motivo-guardar");
+        leitura.setDaemon(true);
+        leitura.start();
+    }
+
+    /**
+     * Janela Detalhes: por que o chip de vídeo não ficou com este vídeo. Lê o registro de novo (espera curta, para não
+     * segurar a tela) e, sem achar, usa o que foi guardado na hora; nulo sem motivo conhecido.
+     */
+    @Nullable
+    public MotivoDoSoftware.Motivo motivoDoSoftware() {
+        MotivoDoSoftware.Motivo agora = MotivoDoSoftware.ler(600);
+        if (agora.causa != MotivoDoSoftware.Causa.NENHUMA) {
+            motivoGuardado = agora;
+            return agora;
+        }
+        return motivoGuardado;
+    }
+
     /** A reprodução na tela, se for do título {@code id}. */
     @Nullable
     public static Reproducao naTela(String id) {
@@ -410,6 +457,7 @@ public final class Reproducao implements Player.Listener {
         }
         if (ArquivosDaBiblioteca.local(caminho)) trazerLegendasDoIndice();
         else trazerLegendasDoServidor(endereco);
+        motivoGuardado = null;
         player.setVideoURI(endereco, null);
         // Depois de abrir: setVideoURI apaga a posição pedida antes (começava sempre do zero)
         if (posicaoPedida > 0) player.seekTo(posicaoPedida * 1000);
@@ -1201,6 +1249,7 @@ public final class Reproducao implements Player.Listener {
     @Override
     public void onVideoMetadataUpdated(VideoMetadata vMetadata) {
         faixasDoArquivo = vMetadata;
+        guardarMotivoDoSoftware();
     }
 
     @Override

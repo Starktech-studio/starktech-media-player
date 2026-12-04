@@ -92,6 +92,11 @@
     <string name="st_da_decodificacao">Decodificação</string>
     <string name="st_da_decodificacao_hardware">No aparelho (hardware)</string>
     <string name="st_da_decodificacao_software">No processador (software)</string>
+    <!-- 2.1.6: por que o vídeo não ficou no chip de vídeo, embaixo de "No processador (software)" -->
+    <string name="st_da_motivo_erro">O chip de vídeo deu erro no meio do vídeo</string>
+    <string name="st_da_motivo_escolhido">Escolhido em Configurações</string>
+    <string name="st_da_motivo_quadro_grande">Um quadro passou do tamanho que o chip de vídeo aceita</string>
+    <string name="st_da_motivo_recusou">O chip de vídeo recusou este vídeo ao abrir</string>
     <string name="st_da_duracao">Duração</string>
     <string name="st_da_formato">Formato</string>
     <string name="st_da_legendas">Legendas</string>

@@ -182,3 +182,16 @@ Separado do banco do Nova (o app não usa a biblioteca nem os dados do TMDB do N
 | Sem sessão | Android 6 (API 23) com o motor do Nova: o AudioTrack é nativo (`audiotrack_new`), sem objeto Java, e não há sessão para os efeitos: `Situacao.SEM_SESSAO` e, com algum efeito ligado num vídeo com som, "Sem efeito neste vídeo neste aparelho" |
 | Erros | Toda chamada ao efeito em `try`/`catch` (`RuntimeException`), com `Log.w` (`StarkTechEfeitos`): o que não cria ou recusa numa sessão (`equalizadorFalhou`, `volumeExtraFalhou`) não tenta de novo até a sessão mudar, e o painel de Áudio avisa; nunca fecha o app |
 | Testes | `EfeitosDeAudioTest`: % em milibéis (fórmula e limites), 100 a 200 de 10 em 10 (`limitarNivel`, `passo`, posição), nomes dos estilos, ordem e escolha do estilo, áudio direto pela codificação |
+
+## Chip de vídeo e processador (2.1.5 e 2.1.6)
+
+O motor do Nova tenta primeiro o chip de vídeo do aparelho (MediaCodec, `sfdec2`) e, se ele recusa ou dá erro, passa para o processador (FFmpeg, software), que não dá conta de 4K a 60 quadros. Mudanças da StarkTech no nativo, todas em `native/avos`:
+
+| Item | Como é |
+|---|---|
+| Erro no meio do vídeo (2.1.6) | `Source/stream_video.c`, `_handle_video_codec_error`: antes de baixar a prioridade (ir para o processador), reabre o mesmo decodificador, até 2 vezes por vídeo (`VIDEO_HW_RETRY_MAX`); erro que volta em menos de 10 s (`VIDEO_HW_RETRY_GAP_MS`) segue para o processador, como antes. Só para o chip (prioridade `STREAM_CPU_DSP3` ou acima) e fora das miniaturas |
+| GOP aberto em HEVC (2.1.6) | `Source/codec_sfdec2.c`, `hevc_drop_rasl_l`: depois de abrir ou de um salto (flush), se o primeiro ponto de entrada é CRA (tipo 21) ou BLA_W_LP (16), os quadros RASL (tipos 8 e 9) que vêm até o ponto de entrada seguinte não vão ao MediaCodec. Eles dependem de quadros anteriores ao salto e a norma manda descartar; o FFmpeg descarta sozinho, e o chip pode devolver erro. Vale para HEVC e Dolby Vision |
+| Motivo na tela (2.1.6) | `motor/MotivoDoSoftware`: lê o registro do próprio app (`logcat --pid`, sem permissão) e acha as linhas do motor da última abertura do player: chip recusou ao abrir (`error opening video_dec[sfdec…`), erro no meio (`_handle_video_codec_error`) ou quadro maior que a entrada do chip (`access unit too large`). `Reproducao` guarda o motivo quando o vídeo aparece no processador e a janela Detalhes mostra, na Decodificação, o texto em português e a linha do motor. Escolhido em Configurações: "Escolhido em Configurações", sem ler o registro. Nada sai do aparelho |
+| Recusa ao abrir (2.1.5) | `external/android/libsfdec/sfdec_ndkmediacodec.cpp`, `sfdec_init`: se o `configure` falha, cria o decodificador de novo e tenta sem as dicas `operating-rate` e `priority` |
+| Registro do motor | O nativo é compilado com as mensagens ligadas (`DEBUG_MSG`): o motor escreve no logcat, com a etiqueta do processo, as linhas `stream_open_video_dec: try format…`, `selected video_dec[…]`, `error opening video_dec[…]` e `_handle_video_codec_error: …` |
+| Testes | `MotivoDoSoftwareTest` (linhas do registro para o motivo). O filtro de RASL foi conferido fora do app, com trechos reais de um vídeo 4K de GOP aberto: 7 quadros descartados por ponto de entrada, nenhum erro na decodificação. Sem teste em aparelho ainda |

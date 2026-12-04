@@ -1,5 +1,6 @@
 /*
  * Copyright 2017 Archos SA
+ * Modificado por StarkTech Studio em 2026
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -139,6 +140,13 @@ static int	frames_B_dropped;
 static int 	frames_doubled;
 static int	stream_force_prio = 0;
 static int	stream_handle_codec_error = 1;
+// StarkTech (2.1.6): novas tentativas no chip de vídeo depois de um erro dele no meio do vídeo
+// (ver _handle_video_codec_error). Uma reprodução por vez; as miniaturas (STREAM_THUMB) não contam.
+#define VIDEO_HW_RETRY_MAX      2
+#define VIDEO_HW_RETRY_GAP_MS   10000
+static void	*video_hw_retry_stream = NULL;
+static int	video_hw_retry_count  = 0;
+static int	video_hw_retry_time   = 0;
 static int	stream_force_audio_filter_level = -1;
 static int	stream_force_audio_filter_night_on = 0;
 static int	stream_video_force_reorder = 0;
@@ -2035,6 +2043,12 @@ serprintf("error in stream_init\r\n");
 	}
 
 	s->open = 1;
+
+	if( !(_flags & STREAM_THUMB) ) {
+		video_hw_retry_stream = s;
+		video_hw_retry_count  = 0;
+		video_hw_retry_time   = 0;
+	}
 
 	// Align timeline mapping with the currently effective audio speed at stream start.
 	if( !(_flags & STREAM_THUMB) && audio_interface_is_audio_speed_enabled() ) {
@@ -4570,19 +4584,39 @@ serprintf("error preparing decoder in realloc!\n");
 static int _handle_video_codec_error( STREAM *s )
 {
 	int cpu = s->video_dec->cpu;
+	// StarkTech (2.1.6): um erro do chip de vídeo (MediaCodec) no meio do vídeo tirava a reprodução
+	// inteira do chip: o resto do vídeo ia para o processador (software), que não dá conta de 4K.
+	// Agora o mesmo decodificador é reaberto, até VIDEO_HW_RETRY_MAX vezes por vídeo; erro que
+	// volta em menos de VIDEO_HW_RETRY_GAP_MS (o chip não aceita mesmo o vídeo) segue para o
+	// processador, como antes.
+	int retry = 0;
+	if( cpu >= STREAM_CPU_DSP3 && !(s->flags & STREAM_THUMB) && video_hw_retry_stream == s &&
+	    video_hw_retry_count < VIDEO_HW_RETRY_MAX ) {
+		int now = atime();
+		if( !video_hw_retry_count || now - video_hw_retry_time > VIDEO_HW_RETRY_GAP_MS ) {
+			video_hw_retry_count++;
+			video_hw_retry_time = now;
+			retry = 1;
+		}
+	}
 	// Decoder cleanup still owns references to sink frames. Release those
 	// references before closing/freeing the sink, just as on normal stop.
 	stream_close_video_dec( s );
 	_stream_close_video_sink( s, 1 );
 
-	// lower the priority
-	cpu--;
-	if( !cpu ) {
+	if( retry ) {
+		serprintf("_handle_video_codec_error: retry %d/%d of the same decoder priority %d\n",
+			video_hw_retry_count, VIDEO_HW_RETRY_MAX, cpu);
+	} else {
+		// lower the priority
+		cpu--;
+		if( !cpu ) {
 serprintf("no lower prio possible!\n" ); 
-		return 1;
-	}	
-	serprintf("_handle_video_codec_error: downgrade decoder priority %d -> %d\n", cpu + 1, cpu);
-	stream_set_cpu_priority( s, cpu );
+			return 1;
+		}	
+		serprintf("_handle_video_codec_error: downgrade decoder priority %d -> %d\n", cpu + 1, cpu);
+		stream_set_cpu_priority( s, cpu );
+	}
 
 	if( stream_open_video_dec( s, NULL ) ) {
 		return 1;

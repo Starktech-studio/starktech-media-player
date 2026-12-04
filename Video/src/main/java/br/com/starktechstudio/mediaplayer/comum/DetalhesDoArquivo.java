@@ -26,11 +26,13 @@ import java.util.Locale;
 
 import br.com.starktechstudio.mediaplayer.dados.Modelo.DadosDoArquivo;
 import br.com.starktechstudio.mediaplayer.motor.Faixas;
+import br.com.starktechstudio.mediaplayer.motor.MotivoDoSoftware;
 
 /**
  * Janela Detalhes do player (2.1.2), na TV e no tablet: o arquivo em rótulo e valor, em ordem alfabética e em grade
  * de 3 colunas, no visual dos dados técnicos do Detalhe. O que a biblioteca sabe ({@link DadosDoArquivo}) e o que o
- * motor contou ao abrir (decodificação e quadros por segundo). Sem o dado, "—".
+ * motor contou ao abrir (decodificação e quadros por segundo). Sem o dado, "—". 2.1.6: vídeo no processador mostra
+ * o motivo na Decodificação.
  */
 public final class DetalhesDoArquivo {
 
@@ -50,7 +52,7 @@ public final class DetalhesDoArquivo {
         linhas.add(linha(contexto, R.string.st_da_arquivo, dados == null ? "" : dados.nome));
         linhas.add(linha(contexto, R.string.st_da_audio, dados == null ? "" : lista(dados.audios)));
         linhas.add(linha(contexto, R.string.st_da_capitulos, dados == null ? "" : capitulos(contexto, dados)));
-        linhas.add(linha(contexto, R.string.st_da_decodificacao, decodificacao(contexto, faixa)));
+        linhas.add(linha(contexto, R.string.st_da_decodificacao, decodificacao(contexto, faixa, reproducao)));
         linhas.add(linha(contexto, R.string.st_da_duracao, duracaoMs > 0 ? PecasDetalhe.tempo((int) (duracaoMs / 1000)) : ""));
         linhas.add(linha(contexto, R.string.st_da_formato, dados == null ? "" : PecasDetalhe.extensao(dados.nome)));
         linhas.add(linha(contexto, R.string.st_da_legendas, dados == null ? ""
@@ -74,6 +76,7 @@ public final class DetalhesDoArquivo {
         int espacoRotulo = res.getDimensionPixelSize(tv ? R.dimen.st_tv_detalhe_dados_rotulo_espaco : R.dimen.st_tablet_dados_rotulo_espaco);
         Typeface black = ResourcesCompat.getFont(contexto, R.font.st_inter_black);
         Typeface bold = ResourcesCompat.getFont(contexto, R.font.st_inter_bold);
+        String decodificacao = contexto.getString(R.string.st_da_decodificacao);
         List<View> celulas = new ArrayList<>();
         for (String[] linha : linhas) {
             LinearLayout celula = new LinearLayout(contexto);
@@ -95,7 +98,8 @@ public final class DetalhesDoArquivo {
             valor.setIncludeFontPadding(false);
             valor.setTextSize(TypedValue.COMPLEX_UNIT_PX, tamanhoValor);
             valor.setTextColor(ContextCompat.getColor(contexto, R.color.st_texto));
-            valor.setMaxLines(3);
+            // A Decodificação com motivo (2.1.6) tem até 6 linhas: o texto, o motivo e a linha do motor
+            valor.setMaxLines(decodificacao.equals(linha[0]) ? 6 : 3);
             valor.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -131,12 +135,17 @@ public final class DetalhesDoArquivo {
                 : String.valueOf(dados.capitulos);
     }
 
-    /** Pelo motor: no aparelho (hardware) ou no processador (software); antes de abrir, vazio. */
-    private static String decodificacao(Context contexto, @Nullable VideoMetadata.VideoTrack faixa) {
+    /**
+     * Pelo motor: no aparelho (hardware) ou no processador (software); antes de abrir, vazio. No processador, o motivo
+     * vem embaixo (2.1.6): escolhido em Configurações ou o que o chip de vídeo respondeu ({@link MotivoDoSoftware}).
+     */
+    private static String decodificacao(Context contexto, @Nullable VideoMetadata.VideoTrack faixa, Reproducao reproducao) {
         if (faixa == null) return "";
         switch (faixa.decoder) {
             case LibAvos.MP_DECODER_SW:
-                return contexto.getString(R.string.st_da_decodificacao_software);
+                String texto = contexto.getString(R.string.st_da_decodificacao_software);
+                if (reproducao.softwareEscolhido()) return texto + "\n" + contexto.getString(R.string.st_da_motivo_escolhido);
+                return comMotivo(contexto, texto, reproducao.motivoDoSoftware());
             case LibAvos.MP_DECODER_HW_OMX:
             case LibAvos.MP_DECODER_HW_OMXPLUS:
             case LibAvos.MP_DECODER_HW_OMXCODEC:
@@ -145,6 +154,27 @@ public final class DetalhesDoArquivo {
             default:
                 return "";
         }
+    }
+
+    /** "No processador (software)", o motivo em português e a linha do motor; sem motivo, só a primeira linha. */
+    private static String comMotivo(Context contexto, String texto, @Nullable MotivoDoSoftware.Motivo motivo) {
+        if (motivo == null) return texto;
+        int causa;
+        switch (motivo.causa) {
+            case QUADRO_GRANDE:
+                causa = R.string.st_da_motivo_quadro_grande;
+                break;
+            case RECUSOU_AO_ABRIR:
+                causa = R.string.st_da_motivo_recusou;
+                break;
+            case ERRO_NO_MEIO:
+                causa = R.string.st_da_motivo_erro;
+                break;
+            default:
+                return texto;
+        }
+        String saida = texto + "\n" + contexto.getString(causa);
+        return motivo.linha.isEmpty() ? saida : saida + "\n" + motivo.linha;
     }
 
     /** "3840 × 2160 (4K)"; sem o tamanho, vazio. */
