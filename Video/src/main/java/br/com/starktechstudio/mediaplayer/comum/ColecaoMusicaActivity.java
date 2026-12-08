@@ -123,7 +123,7 @@ public class ColecaoMusicaActivity extends AppCompatActivity {
         aviso.setVisibility(View.GONE);
         pagina.addView(aviso, PecasMusica.comTopo(Medidas.px(this, 28)));
 
-        lista = tv ? new VerticalGridView(this) : new RecyclerView(this);
+        lista = tv ? new GradeVerticalTv(this) : new RecyclerView(this);
         lista.setClipToPadding(false);
         lista.setVerticalScrollBarEnabled(false);
         int folga = Medidas.px(this, 12);
@@ -133,11 +133,10 @@ public class ColecaoMusicaActivity extends AppCompatActivity {
         pagina.addView(lista, lpLista);
         if (tv) {
             VerticalGridView grade = (VerticalGridView) lista;
-            grade.setNumColumns(1);
+            // 2.2.1: GradeVerticalTv deixa ↑ do primeiro item voltar às abas e aos botões, e ↓ do último descer à
+            // barra Tocando agora (no Leanback, por padrão, só ← e → saíam da lista)
+            ((GradeVerticalTv) grade).definirColunas(1);
             grade.setVerticalSpacing(Medidas.px(this, 4));
-            // 2.2.1: ↑ do primeiro item volta às abas e aos botões, e ↓ do último desce à barra Tocando agora
-            // (no Leanback, por padrão, só ← e → saíam da lista)
-            grade.setFocusOutAllowed(true, true);
         } else {
             lista.setLayoutManager(new LinearLayoutManager(this));
         }

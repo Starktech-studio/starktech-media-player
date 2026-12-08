@@ -214,7 +214,7 @@ public class MusicasFragment extends Fragment {
 
         capas = new CapaMusicaAdapter(tv);
         linhasDeArtistas = new LinhaArtistaAdapter(requireActivity(), tv);
-        grade = tv ? new VerticalGridView(contexto) : new RecyclerView(contexto);
+        grade = tv ? new GradeVerticalTv(contexto) : new RecyclerView(contexto);
         grade.setClipToPadding(false);
         grade.setVerticalScrollBarEnabled(false);
         int borda = Medidas.px(contexto, 12);
@@ -236,9 +236,8 @@ public class MusicasFragment extends Fragment {
         espacoTv = espaco;
         larguraTv = largura;
         capas.definirLado(lado);
-        // 2.2.1: ↑ da primeira fileira e ↓ da última saem da grade (no Leanback, por padrão, só ← e → saíam)
-        gradeTv.setFocusOutAllowed(true, true);
-        gradeTv.setNumColumns(COLUNAS_TV);
+        // 2.2.1: GradeVerticalTv deixa ↑ da primeira fileira e ↓ da última saírem da grade
+        ((GradeVerticalTv) gradeTv).definirColunas(COLUNAS_TV);
         gradeTv.setColumnWidth(lado);
         gradeTv.setHorizontalSpacing(espaco);
         gradeTv.setVerticalSpacing(getResources().getDimensionPixelSize(R.dimen.st_tv_lista_espaco_vertical));
@@ -308,7 +307,7 @@ public class MusicasFragment extends Fragment {
         emLinhas = linhas;
         if (tv) {
             VerticalGridView gradeTv = (VerticalGridView) grade;
-            gradeTv.setNumColumns(linhas ? 2 : COLUNAS_TV);
+            ((GradeVerticalTv) gradeTv).definirColunas(linhas ? 2 : COLUNAS_TV);
             gradeTv.setColumnWidth(linhas ? (larguraTv - espacoTv) / 2 : ladoTv);
         } else {
             gerenteTablet.setSpanCount(linhas ? colunasDeLinhas() : colunasCapasTablet);
