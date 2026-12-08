@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -353,6 +354,32 @@ public class AtualizacaoActivity extends AppCompatActivity {
         botoes.removeAllViews();
         View botao = botao(nome, icone, false, acao);
         if (tv) botao.requestFocus();
+    }
+
+    /**
+     * TV (2.2.1): ← e → passam de um botão ao outro, e qualquer seta sem foco num botão põe o foco no último (o
+     * principal). Sem isso, com a janela aberta sozinha ao iniciar o app, as setas não andavam e não dava para chegar
+     * ao "Agora não". Voltar fecha, como antes.
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent evento) {
+        if (!tv || evento.getAction() != KeyEvent.ACTION_DOWN || botoes == null || botoes.getChildCount() == 0) {
+            return super.dispatchKeyEvent(evento);
+        }
+        int tecla = evento.getKeyCode();
+        boolean lado = tecla == KeyEvent.KEYCODE_DPAD_LEFT || tecla == KeyEvent.KEYCODE_DPAD_RIGHT;
+        boolean vertical = tecla == KeyEvent.KEYCODE_DPAD_UP || tecla == KeyEvent.KEYCODE_DPAD_DOWN;
+        if (!lado && !vertical) return super.dispatchKeyEvent(evento);
+        View foco = getCurrentFocus();
+        int atual = foco == null ? -1 : botoes.indexOfChild(foco);
+        if (atual < 0) {
+            botoes.getChildAt(botoes.getChildCount() - 1).requestFocus();
+            return true;
+        }
+        if (vertical) return true;
+        int proximo = atual + (tecla == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+        if (proximo >= 0 && proximo < botoes.getChildCount()) botoes.getChildAt(proximo).requestFocus();
+        return true;
     }
 
     private void mostrarEstado(@Nullable CharSequence texto, @ColorRes int cor) {

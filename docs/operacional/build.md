@@ -148,7 +148,7 @@ Até 02/12/2026, com o arquivo no WSL, os builds de teste também saíam com ess
 ./gradlew -Puniversal assembleNoamazonRelease
 ```
 
-APK em `Video/build/outputs/apk/noamazon/release/`; cópia em `apks/` com o nome `StarkTech Media Player X.Y.Z.apk`. 1.0.0 = `versionCode` 2 (o 1 foi o dos APKs de teste); 1.1.0 = 3; 1.1.1 = 4; 1.5.0 = 5; 1.5.1 = 6; 1.6.0 = 7; 1.7.0 = 8; 1.8.0 = 9; 2.0.0 = 10; 2.0.1 = 11; 2.1.0 = 12; 2.1.1 = 13; 2.1.2 = 14; 2.1.3 = 15; 2.1.4 = 16; 2.1.5 = 17; 2.1.6 = 18; 2.2.0 = 19.
+APK em `Video/build/outputs/apk/noamazon/release/`; cópia em `apks/` com o nome `StarkTech Media Player X.Y.Z.apk`. 1.0.0 = `versionCode` 2 (o 1 foi o dos APKs de teste); 1.1.0 = 3; 1.1.1 = 4; 1.5.0 = 5; 1.5.1 = 6; 1.6.0 = 7; 1.7.0 = 8; 1.8.0 = 9; 2.0.0 = 10; 2.0.1 = 11; 2.1.0 = 12; 2.1.1 = 13; 2.1.2 = 14; 2.1.3 = 15; 2.1.4 = 16; 2.1.5 = 17; 2.1.6 = 18; 2.2.0 = 19; 2.2.1 = 20.
 
 Publicar uma versão:
 

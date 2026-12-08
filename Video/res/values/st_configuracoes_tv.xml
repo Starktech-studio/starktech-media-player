@@ -14,11 +14,10 @@
 
     <!-- Painel da marca da TV (ajuste de 21/11/2026): as novidades valem só para a versão abaixo; outra versão mostra
          st_versao_sem_novidades. A cada versão publicada, trocar as duas -->
-    <string name="st_cfg_novidades_versao" translatable="false">2.2.0</string>
+    <string name="st_cfg_novidades_versao" translatable="false">2.2.1</string>
     <string-array name="st_cfg_novidades">
-        <item>Versões do mesmo título: a 1080p e a \" - 4K\", e o mesmo arquivo no dispositivo e no servidor, viram um título só, com a escolha nos Detalhes</item>
-        <item>Músicas: a sub-aba escolhida fica azul e o controle segue a ordem da tela</item>
-        <item>Player de música: X na barra e Fechar o player no Tocando agora</item>
+        <item>Músicas na TV: ↑ e ↓ saem da grade, da página do artista e do álbum, até a barra Tocando agora</item>
+        <item>Janela de atualização na TV: ← e → passam entre Agora não e Baixar e instalar</item>
     </string-array>
 
     <!-- Seções -->

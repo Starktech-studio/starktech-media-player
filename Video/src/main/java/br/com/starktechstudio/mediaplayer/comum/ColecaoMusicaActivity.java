@@ -135,6 +135,9 @@ public class ColecaoMusicaActivity extends AppCompatActivity {
             VerticalGridView grade = (VerticalGridView) lista;
             grade.setNumColumns(1);
             grade.setVerticalSpacing(Medidas.px(this, 4));
+            // 2.2.1: ↑ do primeiro item volta às abas e aos botões, e ↓ do último desce à barra Tocando agora
+            // (no Leanback, por padrão, só ← e → saíam da lista)
+            grade.setFocusOutAllowed(true, true);
         } else {
             lista.setLayoutManager(new LinearLayoutManager(this));
         }

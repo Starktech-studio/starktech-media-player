@@ -236,6 +236,8 @@ public class MusicasFragment extends Fragment {
         espacoTv = espaco;
         larguraTv = largura;
         capas.definirLado(lado);
+        // 2.2.1: ↑ da primeira fileira e ↓ da última saem da grade (no Leanback, por padrão, só ← e → saíam)
+        gradeTv.setFocusOutAllowed(true, true);
         gradeTv.setNumColumns(COLUNAS_TV);
         gradeTv.setColumnWidth(lado);
         gradeTv.setHorizontalSpacing(espaco);
