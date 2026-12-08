@@ -41,4 +41,10 @@
     <!-- Capítulos -->
     <string name="st_capitulos_lidos">%1$d · lidos do arquivo %2$s</string>
     <string name="st_capitulo_descricao">Capítulo %1$d: %2$s, %3$s</string>
+
+    <!-- Versões do título (2.2.0): 4K e 1080p, dispositivo e servidor -->
+    <string name="st_versao_dispositivo">Dispositivo</string>
+    <string name="st_versao_do_titulo">Versão</string>
+    <string name="st_versao_n">Versão %1$d</string>
+    <string name="st_versao_servidor">Servidor</string>
 </resources>

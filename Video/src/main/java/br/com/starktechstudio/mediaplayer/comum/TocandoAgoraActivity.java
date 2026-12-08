@@ -161,6 +161,12 @@ public class TocandoAgoraActivity extends AppCompatActivity {
         LinearLayout.LayoutParams lpAlbum = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpAlbum.setMarginStart(Medidas.px(this, 14));
         mais.addView(irParaAlbum, lpAlbum);
+        // 2.2.0: fecha o player (para a música e esvazia a fila); a tela some sozinha no atualizar()
+        Button fechar = PecasMusica.botao(this, R.string.st_musicas_fechar_player, R.drawable.st_ic_fechar, false);
+        fechar.setOnClickListener(v -> tocador.parar());
+        LinearLayout.LayoutParams lpFechar = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpFechar.setMarginStart(Medidas.px(this, 14));
+        mais.addView(fechar, lpFechar);
         lado2.addView(mais, PecasMusica.comTopo(Medidas.px(this, 28)));
 
         LinearLayout.LayoutParams lpLado = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);

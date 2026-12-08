@@ -8,6 +8,7 @@ import android.text.Layout;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -27,6 +28,7 @@ import java.util.Objects;
 import br.com.starktechstudio.mediaplayer.comum.BordasSistema;
 import br.com.starktechstudio.mediaplayer.comum.CapaAdapter;
 import br.com.starktechstudio.mediaplayer.comum.CapituloAdapter;
+import br.com.starktechstudio.mediaplayer.comum.EscolhaDeVersao;
 import br.com.starktechstudio.mediaplayer.comum.EstrelasNota;
 import br.com.starktechstudio.mediaplayer.comum.Grade;
 import br.com.starktechstudio.mediaplayer.comum.Icones;
@@ -75,6 +77,8 @@ public class DetalheTabletActivity extends AppCompatActivity {
     private TextView abaDados;
     private TextView abaElenco;
     private LinearLayout conteudoAba;
+    /** 2.2.0: 4K ou 1080p, dispositivo ou servidor; some sem versões. */
+    private EscolhaDeVersao escolha;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -124,12 +128,33 @@ public class DetalheTabletActivity extends AppCompatActivity {
         });
         assistir.setOnClickListener(v -> Navegacao.abrirReproducao(this, id, Navegacao.DO_INICIO));
         continuar.setOnClickListener(v -> Navegacao.abrirReproducao(this, id, Navegacao.DE_ONDE_PAROU));
-        faixas.setOnClickListener(v -> Navegacao.abrirFaixas(this, id));
+        faixas.setOnClickListener(v -> Navegacao.abrirFaixas(this, idArquivo()));
         verMais.setOnClickListener(v -> Navegacao.abrirSinopse(this, titulo.titulo, titulo.sinopse));
         abaCapitulos.setOnClickListener(v -> mostrarAba(Aba.CAPITULOS));
         abaDados.setOnClickListener(v -> mostrarAba(Aba.DADOS));
         abaElenco.setOnClickListener(v -> mostrarAba(Aba.ELENCO));
         estrelas.preparar(false, this::aoEscolherNota);
+
+        // Versões (2.2.0): abaixo da sinopse (e do "Ver mais"); escolher guarda e relê
+        escolha = new EscolhaDeVersao(this, false, versao -> {
+            repositorio.escolherVersao(id, versao);
+            carregar();
+            repositorio.lerDadosDoArquivo(idArquivo());
+        });
+        ViewGroup coluna = (ViewGroup) verMais.getParent();
+        LinearLayout.LayoutParams lpEscolha = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lpEscolha.topMargin = res.getDimensionPixelSize(R.dimen.st_tablet_detalhe_espaco_info);
+        coluna.addView(escolha.view, coluna.indexOfChild(verMais) + 1, lpEscolha);
+    }
+
+    /** O arquivo do título: a versão a tocar (2.2.0) ou ele mesmo. */
+    private String idArquivo() {
+        return titulo == null ? id : arquivoDe(titulo);
+    }
+
+    private String arquivoDe(Titulo t) {
+        return t.versaoEscolhida != null ? t.versaoEscolhida : id;
     }
 
     @Override
@@ -137,7 +162,7 @@ public class DetalheTabletActivity extends AppCompatActivity {
         super.onResume();
         // Volta de outra tela (Editar, player): o estado pode ter mudado
         carregar();
-        repositorio.lerDadosDoArquivo(id);
+        repositorio.lerDadosDoArquivo(idArquivo());
         repositorio.ouvir(aoMudarBiblioteca);
     }
 
@@ -163,7 +188,7 @@ public class DetalheTabletActivity extends AppCompatActivity {
     private final Runnable aoMudarBiblioteca = () -> {
         Titulo novo = repositorio.titulo(id);
         if (novo == null || titulo == null) return;
-        if (novo.duracaoSegundos != titulo.duracaoSegundos || repositorio.capitulos(id).size() != capitulos.size()
+        if (novo.duracaoSegundos != titulo.duracaoSegundos || repositorio.capitulos(arquivoDe(novo)).size() != capitulos.size()
                 || novo.posicaoSegundos != titulo.posicaoSegundos || novo.assistido != titulo.assistido
                 || !Objects.equals(novo.titulo, titulo.titulo) || !Objects.equals(novo.sinopse, titulo.sinopse)
                 || !Objects.equals(novo.imagemCapa(), titulo.imagemCapa())) {
@@ -180,8 +205,8 @@ public class DetalheTabletActivity extends AppCompatActivity {
             finish();
             return;
         }
-        capitulos = repositorio.capitulos(id);
-        DadosTecnicos tecnicos = repositorio.dadosTecnicos(id);
+        capitulos = repositorio.capitulos(idArquivo());
+        DadosTecnicos tecnicos = repositorio.dadosTecnicos(idArquivo());
 
         float canto = getResources().getDimension(R.dimen.st_tablet_detalhe_capa_canto);
         capa.setBackground(CapaAdapter.blocoDeCor(this, titulo.corCapa, canto, false));
@@ -196,6 +221,7 @@ public class DetalheTabletActivity extends AppCompatActivity {
         sinopse.setVisibility(titulo.sinopse == null || titulo.sinopse.isEmpty() ? View.GONE : View.VISIBLE);
         // As linhas só existem depois de medir
         sinopse.post(this::mostrarVerMais);
+        escolha.mostrar(titulo);
 
         boolean andamento = titulo.emAndamento();
         continuar.setVisibility(andamento ? View.VISIBLE : View.GONE);
@@ -267,17 +293,17 @@ public class DetalheTabletActivity extends AppCompatActivity {
                     CapituloAdapter.Item item = CapituloAdapter.Item.criar(conteudoAba, false,
                             escolhido -> Navegacao.abrirReproducao(this, id, escolhido.numero));
                     // Prévia (2.0.1): o quadro do começo do capítulo, feito fora da tela
-                    item.vincular(c, atual, id);
+                    item.vincular(c, atual, idArquivo());
                     itens.add(item.itemView);
                     itensCapitulos.add(item);
                 }
                 Grade.preencher(conteudoAba, itens, 2, espacoH, espacoV);
-                quadros = CapituloAdapter.pedirQuadros(this, id, capitulos, titulo.duracaoSegundos, itensCapitulos);
+                quadros = CapituloAdapter.pedirQuadros(this, idArquivo(), capitulos, titulo.duracaoSegundos, itensCapitulos);
                 break;
             }
             case DADOS: {
-                DadosTecnicos tecnicos = repositorio.dadosTecnicos(id);
-                if (tecnicos != null) PecasDetalhe.dadosTecnicos(conteudoAba, tecnicos, false, () -> Navegacao.abrirFaixas(this, id));
+                DadosTecnicos tecnicos = repositorio.dadosTecnicos(idArquivo());
+                if (tecnicos != null) PecasDetalhe.dadosTecnicos(conteudoAba, tecnicos, false, () -> Navegacao.abrirFaixas(this, idArquivo()));
                 else conteudoAba.removeAllViews();
                 break;
             }

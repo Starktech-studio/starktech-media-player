@@ -63,6 +63,7 @@ import br.com.starktechstudio.mediaplayer.dados.Modelo.Tipo;
 import br.com.starktechstudio.mediaplayer.dados.Modelo.TipoFaixa;
 import br.com.starktechstudio.mediaplayer.dados.Modelo.TipoPasta;
 import br.com.starktechstudio.mediaplayer.dados.Modelo.Titulo;
+import br.com.starktechstudio.mediaplayer.dados.Modelo.Versao;
 import br.com.starktechstudio.mediaplayer.motor.Acervo;
 import br.com.starktechstudio.mediaplayer.motor.AcervoMusicas;
 import br.com.starktechstudio.mediaplayer.motor.ArquivosDaBiblioteca;
@@ -116,6 +117,8 @@ public final class RepositorioReal implements RepositorioBiblioteca {
     private static final long CONFERIR_SERVIDOR_MS = 30 * 60 * 1000L;
     private static final int DESTAQUES = 5;
     private static final String LOG = "StarkTechVarredura";
+    /** 2.2.0: a versão escolhida por último em cada título com versões ("TIPO|nome em comum" → id). */
+    private static final String PREFS_VERSOES = "starktech_versoes";
     private static final int RECENTES = 15;
     private static final long AVISO_MS = 300;
     /** Idiomas de legenda no resumo do Detalhe. */
@@ -314,6 +317,10 @@ public final class RepositorioReal implements RepositorioBiblioteca {
         for (Map.Entry<String, List<Acervo.Video>> serie : porSerie.entrySet()) {
             montarSerie(r, serie.getKey(), serie.getValue());
         }
+        // 2.2.0: a 1080p e a 4K, e o mesmo arquivo no aparelho e no servidor, viram um título só
+        Map<String, Integer> alturas = new HashMap<>();
+        for (Acervo.Video v : r.videos.values()) alturas.put(v.caminho, v.altura);
+        Versoes.juntar(r.titulos, alturas);
         montarColetaneasComoSerie(r);
         return r;
     }
@@ -578,7 +585,19 @@ public final class RepositorioReal implements RepositorioBiblioteca {
     /** {@code comEdicao} false: sem a edição à mão (prévia do Restaurar original no Editar). */
     private Titulo comEstado(Retrato r, Titulo base, boolean comEdicao) {
         Titulo t = base.copia();
-        Acervo.Estado e = estado(t.id);
+        // 2.2.0: com versões, o andamento é o da versão a tocar; favorito e nota, os de qualquer uma
+        t.versaoEscolhida = Versoes.aTocar(t.versoes, versaoGuardada(t));
+        Titulo arquivo = t.versaoEscolhida == null || t.versaoEscolhida.equals(t.id) ? null : r.titulos.get(t.versaoEscolhida);
+        if (arquivo != null) {
+            // O que é do arquivo vem da versão a tocar: qualidade, duração, caminho e origem
+            t.qualidade = arquivo.qualidade;
+            t.duracaoSegundos = arquivo.duracaoSegundos;
+            t.duracaoMin = arquivo.duracaoMin;
+            t.caminho = arquivo.caminho;
+            t.arquivo = arquivo.arquivo;
+            t.origem = arquivo.origem;
+        }
+        Acervo.Estado e = estadoDoTitulo(t);
         t.favorito = e.favorito;
         if (t.tipo == Tipo.SERIE) {
             List<Temporada> temporadas = r.temporadas.get(t.id);
@@ -647,11 +666,69 @@ public final class RepositorioReal implements RepositorioBiblioteca {
         return e;
     }
 
+    /**
+     * Estado de um título com versões (2.2.0): o da versão a tocar (andamento, assistido, visto), com o favorito e a
+     * nota de qualquer versão; sem versões, o dele.
+     */
+    private Acervo.Estado estadoDoTitulo(Titulo t) {
+        if (t.versaoEscolhida == null) return estado(t.id);
+        Acervo.Estado e = estado(t.versaoEscolhida).copia();
+        for (Versao v : t.versoes) {
+            Acervo.Estado outro = estado(v.id);
+            if (outro.favorito && !e.favorito) {
+                e.favorito = true;
+                e.favoritado = outro.favoritado;
+            }
+            if (e.nota == null && outro.nota != null) e.nota = outro.nota;
+        }
+        return e;
+    }
+
+    /** A versão escolhida por último no título (pelo nome em comum, que não muda com o servidor); nula = nenhuma. */
+    @Nullable
+    private String versaoGuardada(Titulo t) {
+        if (t.versoes.isEmpty() || t.chaveNome == null) return null;
+        return app.getSharedPreferences(PREFS_VERSOES, Context.MODE_PRIVATE).getString(t.tipo + "|" + t.chaveNome, null);
+    }
+
+    /** Os ids que valem pelo título: ele e, com versões, todas elas (favorito, assistido e nota vão para todas). */
+    private List<String> idsDoTitulo(String id) {
+        Titulo t = id == null ? null : retrato.titulos.get(id);
+        List<String> ids = new ArrayList<>();
+        if (t == null || t.versoes.isEmpty()) {
+            ids.add(id);
+            return ids;
+        }
+        for (Versao v : t.versoes) ids.add(v.id);
+        return ids;
+    }
+
+    @Override
+    public String versaoATocar(String id) {
+        Titulo t = id == null ? null : retrato.titulos.get(id);
+        if (t == null || t.versoes.isEmpty()) return id;
+        // Aberto já numa versão (escolhida nos Detalhes): fica ela
+        if (t.versaoDe != null) return id;
+        String escolhida = Versoes.aTocar(t.versoes, versaoGuardada(t));
+        return escolhida == null ? id : escolhida;
+    }
+
+    @Override
+    public void escolherVersao(String idTitulo, String idVersao) {
+        Titulo t = idTitulo == null ? null : retrato.titulos.get(idTitulo);
+        if (t == null || t.chaveNome == null || idVersao == null) return;
+        app.getSharedPreferences(PREFS_VERSOES, Context.MODE_PRIVATE).edit()
+                .putString(t.tipo + "|" + t.chaveNome, idVersao).apply();
+        notificar();
+    }
+
     /** Os títulos das abas, do Início e da busca; os vídeos de música (1.5.1, D4 do plano 006) ficam só em Músicas. */
     private List<Titulo> todos(Retrato r) {
         List<Titulo> lista = new ArrayList<>();
         for (Titulo base : r.titulos.values()) {
             if (base.tipo == Tipo.CLIPE) continue;
+            // 2.2.0: as outras versões aparecem pelo título principal
+            if (base.versaoDe != null) continue;
             Titulo t = comEstado(r, base);
             if (!t.naoIdentificado && t.tipo != null) lista.add(t);
         }
@@ -792,11 +869,16 @@ public final class RepositorioReal implements RepositorioBiblioteca {
             if (serie == null) continue;
             lista.add(cartaoDoEpisodio(r, comEstado(r, serie), e));
         }
-        Collections.sort(lista, (a, b) -> Long.compare(estado(b.id).visto, estado(a.id).visto));
+        Collections.sort(lista, (a, b) -> Long.compare(estado(idDoEstado(b)).visto, estado(idDoEstado(a)).visto));
         for (Titulo t : lista) {
             if (t.fundoImagem == null && t.imagemFundo() == null && t.quadro == null) pedirQuadro(t.id);
         }
         return lista;
+    }
+
+    /** O id que guarda o andamento do título: a versão a tocar ou ele mesmo (2.2.0). */
+    private static String idDoEstado(Titulo t) {
+        return t.versaoEscolhida != null ? t.versaoEscolhida : t.id;
     }
 
     /**
@@ -836,7 +918,7 @@ public final class RepositorioReal implements RepositorioBiblioteca {
     public List<Titulo> favoritos() {
         List<Titulo> lista = new ArrayList<>();
         for (Titulo t : todos(retrato)) if (t.favorito) lista.add(t);
-        Collections.sort(lista, (a, b) -> Long.compare(estado(b.id).favoritado, estado(a.id).favoritado));
+        Collections.sort(lista, (a, b) -> Long.compare(estadoDoTitulo(b).favoritado, estadoDoTitulo(a).favoritado));
         return lista;
     }
 
@@ -1969,10 +2051,15 @@ public final class RepositorioReal implements RepositorioBiblioteca {
 
     @Override
     public void definirFavorito(String idTitulo, boolean favorito) {
-        Acervo.Estado e = estado(idTitulo).copia();
-        e.favorito = favorito;
-        e.favoritado = favorito ? System.currentTimeMillis() : 0;
-        gravarEstado(idTitulo, e);
+        long quando = favorito ? System.currentTimeMillis() : 0;
+        for (String id : idsDoTitulo(idTitulo)) {
+            Acervo.Estado e = estado(id).copia();
+            e.favorito = favorito;
+            e.favoritado = quando;
+            estados.put(id, e);
+            acervo.gravarEstado(id, e);
+        }
+        notificar();
     }
 
     @Override
@@ -1985,7 +2072,7 @@ public final class RepositorioReal implements RepositorioBiblioteca {
                 for (Episodio ep : temporada.episodios) marcarAssistido(ep.id, assistido);
             }
         } else {
-            marcarAssistido(id, assistido);
+            for (String versao : idsDoTitulo(id)) marcarAssistido(versao, assistido);
         }
         notificar();
     }
@@ -2010,9 +2097,13 @@ public final class RepositorioReal implements RepositorioBiblioteca {
     public boolean definirNota(String idFilme, Integer nota) {
         Titulo t = titulo(idFilme);
         if (t == null || !t.podeDarNota() || (nota != null && !Modelo.notaValida(nota))) return false;
-        Acervo.Estado e = estado(idFilme).copia();
-        e.nota = nota;
-        gravarEstado(idFilme, e);
+        for (String id : idsDoTitulo(idFilme)) {
+            Acervo.Estado e = estado(id).copia();
+            e.nota = nota;
+            estados.put(id, e);
+            acervo.gravarEstado(id, e);
+        }
+        notificar();
         return true;
     }
 

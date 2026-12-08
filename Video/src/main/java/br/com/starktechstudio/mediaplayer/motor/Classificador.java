@@ -155,6 +155,11 @@ public final class Classificador {
     private static final Pattern PARTE = Pattern.compile("(?:^|[\\s._-])(?:parte|part)[\\s._-]*(\\d{1,3})(?!\\d)");
     private static final Pattern TEMPORADA = Pattern.compile("^(?:temporada|temp|season)\\s*(\\d{1,2})$");
     private static final Pattern TEMPORADA_CURTA = Pattern.compile("^[ts](\\d{1,2})$");
+    /**
+     * 2.2.0: a marca de 4K no fim do nome ("Nome (2022) - 4K", "Nome [4K]", "Nome (4K)"), tirada antes de ler o título:
+     * a versão 4K fica com o mesmo nome em comum da 1080p e as duas viram um título só, com a escolha da qualidade.
+     */
+    private static final Pattern MARCA_4K = Pattern.compile("(?i)(?:\\s*[-–]\\s*4k|\\s*[(\\[]\\s*4k\\s*[)\\]])$");
 
     /** Pastas abaixo de uma cadastrada que a varredura percorre (evita laço de link). */
     private static final int PROFUNDIDADE_MAXIMA = 8;
@@ -186,7 +191,7 @@ public final class Classificador {
     // ---- Filmes ----
 
     private static Item filme(String caminho, String[] partes) {
-        String base = Nomes.limpar(Nomes.semExtensao(partes[partes.length - 1]));
+        String base = sem4k(Nomes.limpar(Nomes.semExtensao(partes[partes.length - 1])));
         TituloAno doArquivo = tituloAno(base);
         // Filme na própria pasta ("Nome (2012)/filme.mkv"): o ano pode estar só no nome da pasta
         if (doArquivo.ano == null && partes.length >= 2) {
@@ -340,9 +345,10 @@ public final class Classificador {
     // ---- Shows ----
 
     private static Item show(String caminho, String[] partes) {
-        TituloAno nome = tituloAno(Nomes.limpar(Nomes.semExtensao(partes[partes.length - 1])));
+        TituloAno nome = tituloAno(sem4k(Nomes.limpar(Nomes.semExtensao(partes[partes.length - 1]))));
         if (nome.titulo.isEmpty()) return Item.naoIdentificado(caminho, Motivo.FORA_DO_PADRAO);
-        String grupo = partes.length >= 2 ? partes[0].trim() : null;
+        // 2.2.0: a pasta "4K" só guarda as versões 4K, não é grupo
+        String grupo = partes.length >= 2 && !ehPasta4k(partes[0]) ? partes[0].trim() : null;
         int traco = nome.titulo.indexOf(" - ");
         if (traco > 0) {
             String artista = nome.titulo.substring(0, traco).trim();
@@ -350,6 +356,19 @@ public final class Classificador {
             if (!artista.isEmpty() && !titulo.isEmpty()) return Item.show(caminho, artista, titulo, nome.ano, grupo);
         }
         return Item.show(caminho, null, nome.titulo, nome.ano, grupo);
+    }
+
+    // ---- Versão 4K (2.2.0) ----
+
+    /** O nome sem a marca de 4K no fim ("Show (2022) - 4K" → "Show (2022)"); igual se não tem. */
+    static String sem4k(String nome) {
+        String sem = MARCA_4K.matcher(nome).replaceFirst("").trim();
+        return sem.isEmpty() ? nome : sem;
+    }
+
+    /** Pasta que só separa as versões 4K ("4K", "Filmes 4K" não conta). */
+    static boolean ehPasta4k(String nome) {
+        return nome.trim().equalsIgnoreCase("4k");
     }
 
     // ---- Nome em comum (D13) ----

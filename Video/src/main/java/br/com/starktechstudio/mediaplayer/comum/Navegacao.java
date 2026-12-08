@@ -25,6 +25,7 @@ import br.com.starktechstudio.mediaplayer.dados.Modelo.Tipo;
 import br.com.starktechstudio.mediaplayer.dados.Modelo.TipoFaixa;
 import br.com.starktechstudio.mediaplayer.dados.Modelo.TipoPasta;
 import br.com.starktechstudio.mediaplayer.dados.Modelo.Titulo;
+import br.com.starktechstudio.mediaplayer.dados.RepositorioBiblioteca;
 import br.com.starktechstudio.mediaplayer.motor.Atualizador;
 import br.com.starktechstudio.mediaplayer.tablet.DetalheTabletActivity;
 import br.com.starktechstudio.mediaplayer.tablet.InicioTabletFragment;
@@ -242,7 +243,9 @@ public final class Navegacao {
      */
     public static void abrirReproducao(Activity origem, String idTitulo, int capitulo) {
         Class<? extends Activity> tela = Aparelho.ehTv(origem) ? ReproducaoTvActivity.class : ReproducaoTabletActivity.class;
-        origem.startActivity(new Intent(origem, tela).putExtra(EXTRA_ID, idTitulo).putExtra(EXTRA_CAPITULO, capitulo));
+        // 2.2.0: título com versões (4K e 1080p, aparelho e servidor) toca a escolhida
+        String id = RepositorioBiblioteca.atual(origem).versaoATocar(idTitulo);
+        origem.startActivity(new Intent(origem, tela).putExtra(EXTRA_ID, id).putExtra(EXTRA_CAPITULO, capitulo));
     }
 
     /** Menu da capa: segurar OK (TV) ou tocar e segurar (tablet). */

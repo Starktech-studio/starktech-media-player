@@ -296,6 +296,15 @@ public interface RepositorioBiblioteca {
     void definirPosicao(String id, int segundos);
 
     /**
+     * Versões (2.2.0): o id que o player abre para o título. Com versões, a última escolhida (ou a de fábrica);
+     * aberto já numa versão, ela mesma; sem versões, o próprio id.
+     */
+    String versaoATocar(String id);
+
+    /** Guarda a versão escolhida nos Detalhes: o Assistir e o Continuar tocam ela daqui para a frente. */
+    void escolherVersao(String idTitulo, String idVersao);
+
+    /**
      * Nota do filme, para as estrelas do Detalhe (D6): de 0 a 5; null tira a nota. Só em filme
      * assistido ({@link Titulo#podeDarNota()}); false = não gravou. Para ler: {@link Titulo#nota}, que
      * vem nula se o filme deixou de estar assistido (a nota fica guardada e volta com ele).

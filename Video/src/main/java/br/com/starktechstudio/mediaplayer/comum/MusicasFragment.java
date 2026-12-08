@@ -102,13 +102,18 @@ public class MusicasFragment extends Fragment {
         tv = Aparelho.ehTv(contexto);
         if (savedInstanceState != null) ativa = Math.min(PLAYLISTS, savedInstanceState.getInt(ESTADO_SUBABA, ARTISTAS));
 
-        // TV (2.1.4): ↓ do menu de cima entra na sub-aba ativa, e ↑ da grade ou da barra volta a ela. Sem isso a
-        // busca de foco caía na sub-aba que estivesse por cima, e o foco na sub-aba troca a aba mostrada.
+        // TV: a ordem do controle é fixa, de cima para baixo: menu, barra Tocando agora (quando há música), sub-abas
+        // e grade (2.2.0). ↓ do menu entra na barra ou, sem ela, na sub-aba ativa; quem chega à linha das sub-abas
+        // por cima, por baixo ou pelo Tocar tudo aleatório cai sempre na sub-aba ativa (2.1.4), porque o foco na
+        // sub-aba troca a aba mostrada.
         LinearLayout pagina = new LinearLayout(contexto) {
             @Override
             protected boolean onRequestFocusInDescendants(int direcao, Rect anterior) {
-                TextView atual = subabas[ativa];
-                if (tv && direcao == View.FOCUS_DOWN && atual != null && atual.isShown() && atual.requestFocus()) return true;
+                if (tv && direcao == View.FOCUS_DOWN) {
+                    if (barra != null && barra.focar()) return true;
+                    TextView atual = subabas[ativa];
+                    if (atual != null && atual.isShown() && atual.requestFocus()) return true;
+                }
                 return super.onRequestFocusInDescendants(direcao, anterior);
             }
 
@@ -116,7 +121,10 @@ public class MusicasFragment extends Fragment {
             public View focusSearch(View foco, int direcao) {
                 View proximo = super.focusSearch(foco, direcao);
                 TextView atual = subabas[ativa];
-                if (tv && atual != null && ehSubaba(proximo) && !ehSubaba(foco)) return atual;
+                if (!tv || atual == null || ehSubaba(foco)) return proximo;
+                if (ehSubaba(proximo)) return atual;
+                boolean vertical = direcao == View.FOCUS_UP || direcao == View.FOCUS_DOWN;
+                if (vertical && proximo != null && proximo == tudoAleatorio && foco != tudoAleatorio) return atual;
                 return proximo;
             }
         };
@@ -157,14 +165,15 @@ public class MusicasFragment extends Fragment {
         lpBarra.topMargin = Medidas.px(contexto, 22);
         pagina.addView(barra.view, lpBarra);
 
-        // Sub-abas Artistas, Álbuns e Playlists, como as pílulas de temporada da Série
+        // Sub-abas Artistas, Álbuns e Playlists, em pílulas
         LinearLayout linha = new LinearLayout(contexto);
         linha.setOrientation(LinearLayout.HORIZONTAL);
         for (int i = 0; i < NOMES.length; i++) {
             final int indice = i;
             TextView subaba = Textos.novo(contexto, getString(NOMES[i]), R.font.st_inter_extrabold, 22, R.color.st_texto);
-            subaba.setTextColor(ContextCompat.getColorStateList(contexto, R.color.st_cor_pilula));
-            subaba.setBackgroundResource(R.drawable.st_pilula_temporada);
+            // 2.2.0: a escolhida fica azul e a em foco, branca, para ver onde está o controle
+            subaba.setTextColor(ContextCompat.getColorStateList(contexto, R.color.st_cor_pilula_subaba));
+            subaba.setBackgroundResource(R.drawable.st_pilula_subaba);
             subaba.setGravity(Gravity.CENTER);
             subaba.setPadding(Medidas.px(contexto, 30), 0, Medidas.px(contexto, 30), 0);
             subaba.setFocusable(true);

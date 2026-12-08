@@ -78,6 +78,8 @@ public class DetalheTvActivity extends AppCompatActivity {
     private TextView capitulosSub;
     private HorizontalGridView fileiraCapitulos;
     private CapituloAdapter adapterCapitulos;
+    /** 2.2.0: 4K ou 1080p, dispositivo ou servidor; some sem versões. */
+    private EscolhaDeVersao escolha;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -125,7 +127,7 @@ public class DetalheTvActivity extends AppCompatActivity {
         principal.setOnClickListener(v -> Navegacao.abrirReproducao(this, id, Navegacao.DE_ONDE_PAROU));
         doInicio.setOnClickListener(v -> Navegacao.abrirReproducao(this, id, Navegacao.DO_INICIO));
         botaoCapitulos.setOnClickListener(v -> focarCapituloAtual());
-        faixas.setOnClickListener(v -> Navegacao.abrirFaixas(this, id));
+        faixas.setOnClickListener(v -> Navegacao.abrirFaixas(this, idArquivo()));
         marcar.setOnClickListener(v -> {
             repositorio.definirAssistido(id, !titulo.assistido);
             carregar();
@@ -150,6 +152,18 @@ public class DetalheTvActivity extends AppCompatActivity {
         estrelas.setNextFocusUpId(R.id.st_detalhe_nota);
 
         adapterCapitulos = new CapituloAdapter(true, c -> Navegacao.abrirReproducao(this, id, c.numero));
+
+        // Versões (2.2.0): logo abaixo da sinopse; escolher guarda e relê (o andamento é o da versão)
+        escolha = new EscolhaDeVersao(this, true, versao -> {
+            repositorio.escolherVersao(id, versao);
+            relerSemTirarFoco();
+            repositorio.lerDadosDoArquivo(idArquivo());
+        });
+        ViewGroup colunaInfo = (ViewGroup) sinopse.getParent();
+        LinearLayout.LayoutParams lpEscolha = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpEscolha.topMargin = res.getDimensionPixelSize(R.dimen.st_tv_detalhe_espaco_info);
+        colunaInfo.addView(escolha.view, colunaInfo.indexOfChild(sinopse) + 1, lpEscolha);
         fileiraCapitulos.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         fileiraCapitulos.setHorizontalSpacing(res.getDimensionPixelSize(R.dimen.st_tv_capitulo_espaco));
         fileiraCapitulos.setAdapter(adapterCapitulos);
@@ -160,7 +174,7 @@ public class DetalheTvActivity extends AppCompatActivity {
         super.onResume();
         // Volta de outra tela (Editar, player): o estado pode ter mudado
         relerSemTirarFoco();
-        repositorio.lerDadosDoArquivo(id);
+        repositorio.lerDadosDoArquivo(idArquivo());
         repositorio.ouvir(aoMudarBiblioteca);
         if (primeiraVez) {
             primeiraVez = false;
@@ -185,7 +199,7 @@ public class DetalheTvActivity extends AppCompatActivity {
     private final Runnable aoMudarBiblioteca = () -> {
         Titulo novo = repositorio.titulo(id);
         if (novo == null || titulo == null) return;
-        if (novo.duracaoSegundos != titulo.duracaoSegundos || repositorio.capitulos(id).size() != capitulos.size()
+        if (novo.duracaoSegundos != titulo.duracaoSegundos || repositorio.capitulos(arquivoDe(novo)).size() != capitulos.size()
                 || !Objects.equals(novo.titulo, titulo.titulo) || !Objects.equals(novo.sinopse, titulo.sinopse)
                 || !Objects.equals(novo.imagemCapa(), titulo.imagemCapa())) {
             relerSemTirarFoco();
@@ -218,8 +232,9 @@ public class DetalheTvActivity extends AppCompatActivity {
             finish();
             return;
         }
-        capitulos = repositorio.capitulos(id);
-        DadosTecnicos tecnicos = repositorio.dadosTecnicos(id);
+        String arquivo = idArquivo();
+        capitulos = repositorio.capitulos(arquivo);
+        DadosTecnicos tecnicos = repositorio.dadosTecnicos(arquivo);
 
         fundo.setBackground(PecasDetalhe.fundoDoTitulo(this, titulo.corFundo));
         Imagens.fundoDaPagina(fundo, titulo.imagemFundo());
@@ -234,6 +249,11 @@ public class DetalheTvActivity extends AppCompatActivity {
                 tecnicos == null ? 0 : tecnicos.chipsVideo, true);
         sinopse.setText(titulo.sinopse);
         sinopse.setVisibility(titulo.sinopse == null || titulo.sinopse.isEmpty() ? View.GONE : View.VISIBLE);
+        escolha.mostrar(titulo);
+        // ↑ de "Marcar como assistido" e das estrelas: as versões, quando há; senão fica parado (2.0, D1)
+        View pilula = escolha.pilulaEscolhida();
+        marcar.setNextFocusUpId(pilula != null ? pilula.getId() : R.id.st_detalhe_marcar);
+        estrelas.setNextFocusUpId(pilula != null ? pilula.getId() : R.id.st_detalhe_nota);
 
         mostrarProgresso();
         botaoCapitulos.setVisibility(capitulos.isEmpty() ? View.GONE : View.VISIBLE);
@@ -242,14 +262,23 @@ public class DetalheTvActivity extends AppCompatActivity {
         ImageViewCompat.setImageTintList(favoritar, ColorStateList.valueOf(
                 ContextCompat.getColor(this, titulo.favorito ? R.color.st_favorito : R.color.st_texto)));
 
-        if (tecnicos != null) PecasDetalhe.dadosTecnicos(dados, tecnicos, true, () -> Navegacao.abrirFaixas(this, id));
+        if (tecnicos != null) PecasDetalhe.dadosTecnicos(dados, tecnicos, true, () -> Navegacao.abrirFaixas(this, idArquivo()));
         dados.setVisibility(tecnicos == null ? View.GONE : View.VISIBLE);
 
         secaoCapitulos.setVisibility(capitulos.isEmpty() ? View.GONE : View.VISIBLE);
         capitulosSub.setText(getString(R.string.st_capitulos_lidos, capitulos.size(), PecasDetalhe.extensao(titulo.arquivo)));
         // Prévia de cada capítulo (2.0.1): o quadro do começo dele, feito fora da tela
-        adapterCapitulos.definirVideo(this, id, titulo.duracaoSegundos, true);
+        adapterCapitulos.definirVideo(this, arquivo, titulo.duracaoSegundos, true);
         adapterCapitulos.atualizar(capitulos, PecasDetalhe.capituloAtual(capitulos, titulo));
+    }
+
+    /** O arquivo do título: a versão a tocar (2.2.0) ou ele mesmo. */
+    private String idArquivo() {
+        return titulo == null ? id : arquivoDe(titulo);
+    }
+
+    private String arquivoDe(Titulo t) {
+        return t.versaoEscolhida != null ? t.versaoEscolhida : id;
     }
 
     /** O que depende da posição e do assistido: não refaz nada que o foco possa estar usando. */

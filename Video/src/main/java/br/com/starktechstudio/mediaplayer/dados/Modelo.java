@@ -106,6 +106,19 @@ public final class Modelo {
         }
     }
 
+    /** Uma versão do título (2.2.0): o arquivo, a qualidade ("4K", "1080p"…) e a origem. */
+    public static final class Versao {
+        public final String id;
+        public final String qualidade;
+        public final ModeloMusicas.Origem origem;
+
+        public Versao(String id, String qualidade, ModeloMusicas.Origem origem) {
+            this.id = id;
+            this.qualidade = qualidade;
+            this.origem = origem;
+        }
+    }
+
     public static final class Titulo {
         public String id;
         public Tipo tipo;
@@ -191,6 +204,22 @@ public final class Modelo {
         /** De onde vem o arquivo (2.0, D16): servidor em casa ou aparelho; coleção e série, a da maioria. */
         public ModeloMusicas.Origem origem = ModeloMusicas.Origem.APARELHO;
 
+        // Versões (2.2.0)
+        /**
+         * Filme, desenho, show e stand-up com mais de um arquivo de mesmo nome em comum (a 1080p e a " - 4K", o do
+         * aparelho e o do servidor): todas as versões, da maior qualidade para a menor, o aparelho antes do servidor.
+         * Vazia = um arquivo só.
+         */
+        public List<Versao> versoes = Collections.emptyList();
+        /** Versão escondida das listas: o id do título que aparece por ela; nulo = aparece. */
+        public String versaoDe;
+        /** A versão que o Assistir toca (a última escolhida ou a de fábrica); nula = sem versões. */
+        public String versaoEscolhida;
+
+        public boolean temVersoes() {
+            return versoes.size() > 1;
+        }
+
         /** Coletânea e artista: todos os títulos dela; o resto: ele mesmo (série: todos os episódios). */
         public boolean tudoAssistido() {
             return ehColetanea() || ehArtista() ? todosAssistidos : assistido;
@@ -271,6 +300,9 @@ public final class Modelo {
             t.grupo = grupo;
             t.numeroShows = numeroShows;
             t.todosAssistidos = todosAssistidos;
+            t.versoes = versoes;
+            t.versaoDe = versaoDe;
+            t.versaoEscolhida = versaoEscolhida;
             return t;
         }
 

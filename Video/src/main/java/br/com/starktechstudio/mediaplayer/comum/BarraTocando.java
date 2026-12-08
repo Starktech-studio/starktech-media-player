@@ -20,8 +20,9 @@ import br.com.starktechstudio.mediaplayer.musica.Tocador;
 
 /**
  * Barra "Tocando agora" (1.5), no alto da aba Músicas e embaixo das telas de álbum, artista e playlist:
- * capa pequena, nome, artista e os botões anterior, tocar ou pausar e próxima. OK ou toque na barra abre o
- * Tocando agora. Some quando não há nada na fila. Ligar no onResume e desligar no onPause da tela.
+ * capa pequena, nome, artista e os botões anterior, tocar ou pausar, próxima e fechar (2.2.0: X que para a música e
+ * esvazia a fila). OK ou toque na barra abre o Tocando agora. Some quando não há nada na fila. Ligar no onResume e
+ * desligar no onPause da tela.
  */
 public final class BarraTocando {
 
@@ -83,6 +84,9 @@ public final class BarraTocando {
         ImageButton proxima = PecasMusica.botaoIcone(tela, R.drawable.st_ic_cap_proximo, R.string.st_musicas_proxima);
         proxima.setOnClickListener(v -> Tocador.de(tela).proxima());
         view.addView(proxima, botaoLp(ladoBotao, folga / 2));
+        ImageButton fechar = PecasMusica.botaoIcone(tela, R.drawable.st_ic_fechar, R.string.st_musicas_fechar_player);
+        fechar.setOnClickListener(v -> Tocador.de(tela).parar());
+        view.addView(fechar, botaoLp(ladoBotao, folga));
         view.setVisibility(View.GONE);
     }
 
@@ -101,11 +105,38 @@ public final class BarraTocando {
         Tocador.de(tela).deixarDeOuvir(aoMudar);
     }
 
+    /** TV (2.2.0): põe o foco no tocar ou pausar; falso se a barra está escondida. */
+    public boolean focar() {
+        return view.getVisibility() == View.VISIBLE && view.isShown() && tocarPausar.requestFocus();
+    }
+
+    /** Some; com o foco nela (o X apertado na TV), o foco passa para o que estiver embaixo ou, sem nada, em cima. */
+    private void esconder() {
+        if (view.getVisibility() == View.GONE) return;
+        View foco = view.findFocus();
+        View destino = null;
+        if (foco != null) {
+            destino = foco.focusSearch(View.FOCUS_DOWN);
+            if (destino == null || dentroDaBarra(destino)) destino = foco.focusSearch(View.FOCUS_UP);
+            if (destino != null && dentroDaBarra(destino)) destino = null;
+        }
+        view.setVisibility(View.GONE);
+        if (destino != null) destino.requestFocus();
+    }
+
+    private boolean dentroDaBarra(View v) {
+        for (View atual = v; atual != null; ) {
+            if (atual == view) return true;
+            atual = atual.getParent() instanceof View ? (View) atual.getParent() : null;
+        }
+        return false;
+    }
+
     private void atualizar() {
         Tocador tocador = Tocador.de(tela);
         Musica m = tocador.atual();
         if (m == null) {
-            view.setVisibility(View.GONE);
+            esconder();
             return;
         }
         view.setVisibility(View.VISIBLE);

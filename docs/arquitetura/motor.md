@@ -195,3 +195,13 @@ O motor do Nova tenta primeiro o chip de vídeo do aparelho (MediaCodec, `sfdec2
 | Recusa ao abrir (2.1.5) | `external/android/libsfdec/sfdec_ndkmediacodec.cpp`, `sfdec_init`: se o `configure` falha, cria o decodificador de novo e tenta sem as dicas `operating-rate` e `priority` |
 | Registro do motor | O nativo é compilado com as mensagens ligadas (`DEBUG_MSG`): o motor escreve no logcat, com a etiqueta do processo, as linhas `stream_open_video_dec: try format…`, `selected video_dec[…]`, `error opening video_dec[…]` e `_handle_video_codec_error: …` |
 | Testes | `MotivoDoSoftwareTest` (linhas do registro para o motivo). O filtro de RASL foi conferido fora do app, com trechos reais de um vídeo 4K de GOP aberto: 7 quadros descartados por ponto de entrada, nenhum erro na decodificação. Sem teste em aparelho ainda |
+
+## Versões do mesmo título (2.2.0)
+
+| O quê | Como |
+|---|---|
+| Marca de 4K | `motor/Classificador.sem4k`: " - 4K", "[4K]" e "(4K)" no fim do nome saem antes de ler título e ano, em filme, desenho, stand-up e show. A pasta "4K" dentro de Shows não vira grupo. Assim a versão 4K tem o mesmo nome em comum (`chaveNome`) da 1080p |
+| Juntar | `dados/Versoes.juntar`, no fim da montagem do retrato: filme, desenho, show e stand-up do mesmo tipo e nome em comum viram um título. Aparece o do aparelho (depois, o que tem capa do TMDB); os outros ficam com `versaoDe` e saem das listas (`todos`). Séries e episódios ficam de fora. Servidor desligado: as versões dele nem entram no retrato |
+| Versão a tocar | `Versoes.aTocar`: a última escolhida nos Detalhes (SharedPreferences `starktech_versoes`, chave "TIPO\|nome em comum"), se ainda existe; senão a de menor qualidade do aparelho. `Navegacao.abrirReproducao` troca o id do título pelo dela (`versaoATocar`), em todas as entradas do player |
+| Estado | Andamento, assistido e "visto" são os da versão a tocar; favorito e nota, os de qualquer versão. Favoritar, marcar como assistido e dar nota gravam em todas. Qualidade, duração, caminho e origem do título vêm da versão a tocar |
+| Detalhes | `comum/EscolhaDeVersao`, abaixo da sinopse, na TV e no tablet: uma pílula por versão ("4K", "1080p" e, com as duas origens, "Dispositivo" ou "Servidor"); a escolhida em azul. Capítulos, dados técnicos e Áudio e legendas são os da versão escolhida |

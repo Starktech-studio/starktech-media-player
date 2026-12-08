@@ -216,6 +216,31 @@ public class ClassificadorTest {
     }
 
     @Test
+    public void versao4k_marcaSaiDoNome_eMesmoNomeEmComum() {
+        // 2.2.0: " - 4K" no fim (com ou sem ano) e "[4K]" / "(4K)" saem do título; a pasta "4K" não vira grupo
+        Classificador.Item show = Classificador.classificar("/hd/Shows/4K/Guns N' Roses - Rock in Rio (2022) - 4K.mkv", SHOWS);
+        Classificador.Item show1080 = Classificador.classificar("/hd/Shows/Guns N' Roses - Rock in Rio (2022).mkv", SHOWS);
+        assertEquals("Guns N' Roses", show.artista);
+        assertEquals("Rock in Rio", show.titulo);
+        assertNull(show.grupo);
+        assertEquals(Classificador.chaveNome(show1080), Classificador.chaveNome(show));
+
+        Classificador.Item semAno = Classificador.classificar("/hd/Shows/Artista - Ao vivo - 4K.mkv", SHOWS);
+        assertEquals("Artista", semAno.artista);
+        assertEquals("Ao vivo", semAno.titulo);
+
+        Classificador.Item filme = Classificador.classificar("/hd/Filmes/Nome do filme [4K].mkv", FILMES);
+        assertEquals("Nome do filme", filme.titulo);
+        assertEquals("Nome do filme", Classificador.classificar("/hd/Filmes/Nome do filme (4k).mkv", FILMES).titulo);
+        assertEquals(Classificador.chaveNome(Classificador.classificar("/hd/Filmes/Nome do filme.mkv", FILMES)),
+                Classificador.chaveNome(filme));
+        assertEquals("sem a marca no fim, fica", "4K Ultra", Classificador.classificar("/hd/Filmes/4K Ultra.mkv", FILMES).titulo);
+        assertEquals("só a marca: fica o nome", "4K", Classificador.sem4k("4K"));
+        assertEquals("grupo de verdade continua", "Nacionais",
+                Classificador.classificar("/hd/Shows/Nacionais/Artista - Show - 4K.mkv", SHOWS).grupo);
+    }
+
+    @Test
     public void pastaSemTipo_naoIdentificado_eIgnorarFicaDeFora() {
         assertEquals(Classificador.Motivo.PASTA_SEM_TIPO,
                 Classificador.classificar("/hd/Downloads/VID_20240312_201544.mp4", SEM_TIPO).motivo);
