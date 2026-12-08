@@ -27,6 +27,7 @@ import java.util.Objects;
 
 import br.com.starktechstudio.mediaplayer.comum.CapaAdapter;
 import br.com.starktechstudio.mediaplayer.comum.CapituloAdapter;
+import br.com.starktechstudio.mediaplayer.comum.EscolhaDeVersao;
 import br.com.starktechstudio.mediaplayer.comum.EstrelasNota;
 import br.com.starktechstudio.mediaplayer.comum.Icones;
 import br.com.starktechstudio.mediaplayer.comum.Imagens;
