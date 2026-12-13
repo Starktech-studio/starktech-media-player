@@ -169,7 +169,8 @@ public final class DestinoDownloads {
 
     private static boolean soLeitura(Context contexto, File hd) {
         StorageVolume volume = ArquivosDoAparelho.volumeDe(contexto, hd);
-        if (volume != null && Environment.MEDIA_MOUNTED_READ_ONLY.equals(volume.getState())) return true;
+        if (volume != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N
+                && Environment.MEDIA_MOUNTED_READ_ONLY.equals(volume.getState())) return true;
         String[] montagem = montagemDe(hd);
         return montagem != null && (montagem[1].equals("ro") || montagem[1].startsWith("ro,"));
     }
