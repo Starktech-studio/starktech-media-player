@@ -84,12 +84,17 @@ jobs:
 
       - name: Testes de unidade
         working-directory: Video
-        # Uma segunda rodada só se a primeira falhar: há um teste do Nova que falha às vezes e passa ao repetir
-        run: ./gradlew -Puniversal testNoamazonDebugUnitTest || ./gradlew -Puniversal testNoamazonDebugUnitTest
+        # Até 3 tentativas: há um teste do Nova que falha às vezes e a rede para baixar plugins também
+        run: |
+          for t in 1 2 3; do ./gradlew -Puniversal testNoamazonDebugUnitTest && exit 0; sleep 20; done
+          exit 1
 
       - name: APK assinado
         working-directory: Video
-        run: ./gradlew -Puniversal assembleNoamazonRelease
+        # Até 3 tentativas: a rede para baixar plugins e dependências às vezes falha
+        run: |
+          for t in 1 2 3; do ./gradlew -Puniversal assembleNoamazonRelease && exit 0; sleep 20; done
+          exit 1
 
       - name: Conferir a assinatura e montar os arquivos
         env:
