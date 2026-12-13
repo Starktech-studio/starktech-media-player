@@ -17,7 +17,9 @@ jobs:
 
       - name: Ambiente (apt, JDK 17 e Android SDK)
         run: |
-          sudo apt-get update -qq
+          # Repositórios de terceiros da máquina do GitHub (ex.: o da Microsoft) às vezes recusam: ficam de fora
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update -qq || sudo apt-get update -qq || true
           sudo apt-get install -y -qq build-essential python3 python3-pip python3-setuptools ninja-build maven file \
             wget curl unzip git pkg-config meson nasm openjdk-17-jdk-headless rsync >/dev/null
           echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> "$GITHUB_ENV"
