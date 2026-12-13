@@ -5,7 +5,6 @@ package br.com.starktechstudio.mediaplayer.tablet;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
@@ -71,27 +70,9 @@ public class PrincipalTabletActivity extends AppCompatActivity implements Navega
         BordasSistema.aplicar(findViewById(R.id.st_corpo), true, false, true, false);
         BordasSistema.aplicar(barra, false, true, false, true);
         BordasSistema.aplicar(findViewById(R.id.st_coluna_conteudo), false, true, false, false);
-        LayoutInflater inflater = LayoutInflater.from(this);
         // 1.5.1: Início primeiro (em destaque), as outras em ordem alfabética e Ajustes no fim
         abas = Navegacao.emOrdem(this, Aba.values());
-        for (int i = 0; i < abas.length; i++) {
-            final int indice = i;
-            View item = inflater.inflate(R.layout.st_tablet_item_barra, barra, false);
-            ImageView icone = item.findViewById(R.id.st_item_barra_icone);
-            TextView texto = item.findViewById(R.id.st_item_barra_texto);
-            icone.setImageResource(abas[i].icone);
-            texto.setText(abas[i].nome);
-            // Início em destaque: ícone e texto em amarelo, parado ou ativo
-            if (abas[i] == Aba.INICIO) {
-                int amarelo = ContextCompat.getColor(this, R.color.st_amarelo_marca);
-                ImageViewCompat.setImageTintList(icone, ColorStateList.valueOf(amarelo));
-                texto.setTextColor(amarelo);
-                item.setBackgroundResource(R.drawable.st_item_barra_inicio);
-            }
-            item.setOnClickListener(v -> selecionarAba(indice));
-            barra.addView(item);
-            itens[i] = item;
-        }
+        System.arraycopy(BarraLateralTablet.montar(this, barra, abas, this::selecionarAba), 0, itens, 0, abas.length);
         mostrarAbasLigadas();
 
         Aba pedida = Navegacao.abaDoIntent(getIntent());

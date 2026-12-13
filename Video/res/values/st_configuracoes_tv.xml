@@ -14,10 +14,10 @@
 
     <!-- Painel da marca da TV (ajuste de 21/11/2026): as novidades valem só para a versão abaixo; outra versão mostra
          st_versao_sem_novidades. A cada versão publicada, trocar as duas -->
-    <string name="st_cfg_novidades_versao" translatable="false">2.2.1</string>
+    <string name="st_cfg_novidades_versao" translatable="false">2.2.2</string>
     <string-array name="st_cfg_novidades">
-        <item>Músicas na TV: ↑ e ↓ saem da grade, da página do artista e do álbum, até a barra Tocando agora</item>
-        <item>Janela de atualização na TV: ← e → passam entre Agora não e Baixar e instalar</item>
+        <item>Tocando agora no tablet de cara nova: barra lateral do app, cartão na cor da capa, capa grande à direita e o símbolo do app no canto</item>
+        <item>Botão ⋯ no player do tablet: Recolher o player, Fila, Ir para o álbum e Fechar o player</item>
     </string-array>
 
     <!-- Seções -->

@@ -67,6 +67,8 @@
     <string name="st_musicas_anterior">Anterior</string>
     <string name="st_musicas_proxima">Próxima</string>
     <string name="st_musicas_fechar_player">Fechar o player</string>
+    <string name="st_musicas_mais_opcoes">Mais opções</string>
+    <string name="st_musicas_recolher_player">Recolher o player</string>
     <string name="st_musicas_repetir">Repetir</string>
     <string name="st_musicas_repetir_nao">Repetir desligado</string>
     <string name="st_musicas_repetir_todas">Repetir todas</string>

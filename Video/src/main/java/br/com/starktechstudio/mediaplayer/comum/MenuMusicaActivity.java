@@ -50,6 +50,7 @@ public class MenuMusicaActivity extends AppCompatActivity {
     private static final int MODO_PLAYLIST = 1;
     private static final int MODO_APAGAR = 2;
     private static final int MODO_FILA = 3;
+    private static final int MODO_PLAYER = 4;
 
     /** Menu da música; {@code idPlaylist} -1 = fora de uma playlist. */
     public static void abrirMusica(Activity origem, String idMusica, long idPlaylist, int indice) {
@@ -76,6 +77,14 @@ public class MenuMusicaActivity extends AppCompatActivity {
 
     public static void abrirFila(Activity origem) {
         origem.startActivity(new Intent(origem, MenuMusicaActivity.class).putExtra(EXTRA_MODO, MODO_FILA));
+    }
+
+    /**
+     * Mais opções do Tocando agora do tablet (2.2.2): Recolher o player, Fila, Ir para o álbum e Fechar o
+     * player. Recolher devolve {@code RESULT_OK}: quem abriu fecha e a barra do que toca fica embaixo.
+     */
+    public static Intent intentDoPlayer(Activity origem) {
+        return new Intent(origem, MenuMusicaActivity.class).putExtra(EXTRA_MODO, MODO_PLAYER);
     }
 
     private boolean tv;
@@ -126,6 +135,9 @@ public class MenuMusicaActivity extends AppCompatActivity {
                 break;
             case MODO_FILA:
                 primeira = fila(titulo, dica, opcoes);
+                break;
+            case MODO_PLAYER:
+                primeira = player(titulo, dica, opcoes);
                 break;
             default:
                 primeira = musica(titulo, dica, opcoes);
@@ -253,6 +265,34 @@ public class MenuMusicaActivity extends AppCompatActivity {
             finish();
         });
         return cancelar;
+    }
+
+    @Nullable
+    private TextView player(TextView titulo, TextView dica, LinearLayout opcoes) {
+        Tocador tocador = Tocador.de(this);
+        Musica m = tocador.atual();
+        if (m == null) return null;
+        titulo.setText(m.titulo);
+        dica.setText(PecasMusica.artistaEAlbum(this, m));
+        TextView primeira = OpcaoMenu.adicionar(opcoes, R.drawable.st_ic_descer, getString(R.string.st_musicas_recolher_player), () -> {
+            setResult(RESULT_OK);
+            finish();
+        });
+        OpcaoMenu.adicionar(opcoes, R.drawable.st_ic_fila, getString(R.string.st_musicas_fila), () -> {
+            abrirFila(this);
+            finish();
+        });
+        if (repositorio.album(m.idAlbum) != null) {
+            OpcaoMenu.adicionar(opcoes, R.drawable.st_ic_disco, getString(R.string.st_musicas_ir_album), () -> {
+                TelasMusica.abrirAlbum(this, m.idAlbum);
+                finish();
+            });
+        }
+        OpcaoMenu.adicionar(opcoes, R.drawable.st_ic_fechar, getString(R.string.st_musicas_fechar_player), () -> {
+            tocador.parar();
+            finish();
+        });
+        return primeira;
     }
 
     @Nullable
