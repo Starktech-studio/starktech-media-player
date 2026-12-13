@@ -48,6 +48,8 @@ public class LinhasMusicaAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
     /** Cada linha da lista: o índice da música ou, num título de disco, -(número do disco). */
     private final List<Integer> linhas = new ArrayList<>();
     private boolean comDiscos;
+    /** 2.2.3: a lista mistura origens (a mesma música no HD e no servidor): cada linha mostra o ícone da sua. */
+    private boolean comOrigem;
 
     public LinhasMusicaAdapter(boolean numeroDaFaixa, boolean comAlbum, AoEscolher tocar, AoEscolher segurar) {
         this.numeroDaFaixa = numeroDaFaixa;
@@ -67,6 +69,9 @@ public class LinhasMusicaAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
         musicas.clear();
         musicas.addAll(novas);
         comDiscos = separarDiscos;
+        java.util.Set<br.com.starktechstudio.mediaplayer.dados.ModeloMusicas.Origem> origens = new java.util.HashSet<>();
+        for (Musica m : musicas) origens.add(m.origem);
+        comOrigem = origens.size() > 1;
         linhas.clear();
         boolean variosDiscos = false;
         for (Musica m : musicas) if (m.disco > 1) variosDiscos = true;
@@ -158,6 +163,7 @@ public class LinhasMusicaAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
         private final TextView titulo;
         private final TextView sub;
         private final TextView duracao;
+        private final ImageView origem;
 
         Linha(Context contexto) {
             super(new LinearLayout(contexto));
@@ -196,6 +202,13 @@ public class LinhasMusicaAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
             lpTextos.setMarginStart(Medidas.px(contexto, 18));
             caixa.addView(textos, lpTextos);
 
+            // 2.2.3: HD, Baixada ou Servidor, só quando a lista mistura origens
+            origem = new ImageView(contexto);
+            int ladoOrigem = Medidas.px(contexto, 26);
+            LinearLayout.LayoutParams lpOrigem = new LinearLayout.LayoutParams(ladoOrigem, ladoOrigem);
+            lpOrigem.setMarginStart(Medidas.px(contexto, 18));
+            caixa.addView(origem, lpOrigem);
+
             duracao = Textos.novo(contexto, "", R.font.st_inter_semibold, 18, R.color.st_texto_apagado);
             LinearLayout.LayoutParams lpDuracao = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lpDuracao.setMarginStart(Medidas.px(contexto, 18));
@@ -223,7 +236,16 @@ public class LinhasMusicaAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
             titulo.setTextColor(ContextCompat.getColor(contexto, agora ? R.color.st_azul : R.color.st_texto));
             sub.setText(comAlbum ? PecasMusica.artistaEAlbum(contexto, m) : PecasMusica.artista(contexto, m.artista));
             duracao.setText(m.duracaoMs > 0 ? PecasMusica.tempo(m.duracaoMs) : "");
-            itemView.setContentDescription(m.titulo + ", " + sub.getText());
+            String descricao = m.titulo + ", " + sub.getText();
+            if (comOrigem) {
+                origem.setVisibility(android.view.View.VISIBLE);
+                origem.setImageResource(PecasDetalhe.iconeDaOrigem(m.origem));
+                ImageViewCompat.setImageTintList(origem, ContextCompat.getColorStateList(contexto, PecasDetalhe.corDaOrigem(m.origem)));
+                descricao += ", " + contexto.getString(PecasDetalhe.nomeDaOrigem(m.origem));
+            } else {
+                origem.setVisibility(android.view.View.GONE);
+            }
+            itemView.setContentDescription(descricao);
         }
     }
 }

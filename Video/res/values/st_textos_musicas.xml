@@ -101,7 +101,7 @@
     <string name="st_musicas_apagar_playlist">Apagar a playlist %1$s?</string>
     <string name="st_musicas_apagar_aviso">As músicas continuam na sua coleção.</string>
 
-    <!-- Downloads (2.0, D12 a D14): só no tablet e no celular -->
+    <!-- Downloads (2.0, D12 a D14; 2.2.3: também na TV) -->
     <string name="st_musicas_baixar">Baixar</string>
     <string name="st_musicas_remover_download">Remover download</string>
     <string name="st_musicas_baixando">Baixando %1$d de %2$d</string>
@@ -115,6 +115,46 @@
     <plurals name="st_musicas_n_na_fila">
         <item quantity="one">%d música entrou nos downloads</item>
         <item quantity="other">%d músicas entraram nos downloads</item>
+    </plurals>
+
+    <!-- Janela dos downloads e destino no HD (2.2.3): TV, tablet e celular -->
+    <string name="st_downloads_titulo">Downloads</string>
+    <string name="st_downloads_titulo_hd">Baixar no HD</string>
+    <string name="st_downloads_fila">FILA</string>
+    <string name="st_downloads_a_seguir">A SEGUIR</string>
+    <string name="st_downloads_n_de_m">%1$d de %2$d</string>
+    <string name="st_downloads_de">de</string>
+    <string name="st_downloads_ocultar">Ocultar</string>
+    <string name="st_downloads_pronto">Downloads concluídos</string>
+    <string name="st_downloads_nada">Nenhum download agora</string>
+    <string name="st_downloads_preparando">Preparando…</string>
+    <string name="st_downloads_entendi">Entendi</string>
+    <string name="st_downloads_salvando_hd">Salvando no HD</string>
+    <string name="st_downloads_salvando_hd_sistema">Salvando no HD · %1$s</string>
+    <string name="st_downloads_salvando_interna">Salvando na memória interna</string>
+    <string name="st_downloads_hd_so_leitura">Este HD está só para leitura neste aparelho. Com NTFS é comum: o Android lê, mas não grava. Formate o HD em exFAT (no computador) para baixar nele. Até lá, os downloads vão para a memória interna.</string>
+    <string name="st_downloads_hd_so_leitura_curto">HD só para leitura (NTFS?): baixando na memória interna.</string>
+    <string name="st_downloads_hd_recusou">O HD não aceitou gravação. Confira se está em exFAT ou FAT32 e libere o acesso pedido pelo app. Até lá, os downloads vão para a memória interna.</string>
+    <string name="st_downloads_hd_recusou_curto">O HD não aceitou gravação: baixando na memória interna.</string>
+    <string name="st_downloads_pasta_do_app">Neste aparelho, o Android só deixa gravar na pasta do app no HD (Android/data). As músicas ficam no HD, mas saem se o app for desinstalado.</string>
+    <string name="st_downloads_pedir_acesso">Ligue o acesso a todos os arquivos para o app gravar no HD e volte.</string>
+    <string name="st_downloads_escolha_raiz">Escolha a pasta principal do HD e toque em Usar esta pasta.</string>
+    <string name="st_downloads_raiz_errada">Essa pasta não é a do HD escolhido. Escolha de novo a pasta principal do HD.</string>
+    <string name="st_downloads_erro_hd">O HD parou de aceitar gravação (foi tirado ou está só para leitura).</string>
+    <string name="st_downloads_erro_pasta">Não deu para criar a pasta dos downloads.</string>
+    <string name="st_downloads_erro_servidor">Servidor fora de alcance: algumas músicas não baixaram.</string>
+    <string name="st_downloads_erro_copia">A cópia de uma música parou no meio. Toque em Baixar de novo.</string>
+    <plurals name="st_downloads_mais_n">
+        <item quantity="one">e mais %d música</item>
+        <item quantity="other">e mais %d músicas</item>
+    </plurals>
+    <plurals name="st_downloads_n_baixadas">
+        <item quantity="one">%d música baixada</item>
+        <item quantity="other">%d músicas baixadas</item>
+    </plurals>
+    <plurals name="st_downloads_n_falharam">
+        <item quantity="one">%d falhou</item>
+        <item quantity="other">%d falharam</item>
     </plurals>
 
     <!-- Selo de origem (D16) -->

@@ -45,6 +45,27 @@ public final class Downloads {
     public static final int NA_FILA = 0;
     public static final int BAIXADA = 1;
 
+    /** A música em cópia agora, para a janela de downloads (2.2.3). */
+    public static final class Progresso {
+        public final String caminho;
+        public final String nome;
+        @Nullable
+        public final String artista;
+        public final long copiados;
+        public final long total;
+        /** Bytes por segundo (média curta); 0 no começo. */
+        public final long porSegundo;
+
+        Progresso(String caminho, String nome, @Nullable String artista, long copiados, long total, long porSegundo) {
+            this.caminho = caminho;
+            this.nome = nome;
+            this.artista = artista;
+            this.copiados = copiados;
+            this.total = total;
+            this.porSegundo = porSegundo;
+        }
+    }
+
     /** Uma linha da tabela. */
     static final class Registro {
         final String caminho;
@@ -71,6 +92,23 @@ public final class Downloads {
     /** Andamento da fila desde que ficou vazia pela última vez: "Baixando 3 de 12". */
     private int feitasNaRodada;
     private int totalNaRodada;
+    /** 2.2.3: baixadas e falhas da rodada; ao esvaziar, ficam em {@link #ultimaRodada} para a janela mostrar. */
+    private int baixadasNaRodada;
+    private int falhasNaRodada;
+    private int[] ultimaRodada = {0, 0};
+    @Nullable
+    private volatile String ultimoErro;
+    /** 2.2.3: onde grava, conferido (cache curto: a conferência grava um arquivo de teste). */
+    @Nullable
+    private volatile DestinoDownloads.Situacao situacao;
+    @Nullable
+    private String situacaoDe;
+    private long conferidaEm;
+    private static final long CONFERIR_MS = 30_000;
+    /** 2.2.3: a música em cópia agora (janela de downloads); nula parada. */
+    @Nullable
+    private volatile Progresso progresso;
+    private final List<Runnable> ouvintesDoProgresso = new CopyOnWriteArrayList<>();
 
     public static synchronized Downloads de(Context contexto) {
         if (instancia == null) instancia = new Downloads(contexto.getApplicationContext());
@@ -100,18 +138,47 @@ public final class Downloads {
 
     /** Raiz do armazenamento escolhido, se ainda montado; senão a memória interna. */
     public File raiz() {
+        File hd = hdEscolhido();
+        return hd != null ? hd : Environment.getExternalStorageDirectory();
+    }
+
+    /** O HD (ou cartão) escolhido, se montado; nulo = memória interna. */
+    @Nullable
+    public File hdEscolhido() {
         String escolhida = Preferencias.destinoDownloads(app);
         if (escolhida != null) {
             for (ArquivosDoAparelho.Raiz r : ArquivosDoAparelho.raizes(app)) {
-                if (r.pasta.getAbsolutePath().equals(escolhida)) return r.pasta;
+                if (r.removivel && r.pasta.getAbsolutePath().equals(escolhida)) return r.pasta;
             }
         }
-        return Environment.getExternalStorageDirectory();
+        return null;
     }
 
-    /** {@code Music/StarkTech Media Player} na raiz escolhida (D11). */
+    /**
+     * 2.2.3: onde grava de verdade, conferido gravando um arquivo de teste ({@link DestinoDownloads}); o HD que não
+     * aceita cai na memória interna, com o motivo. Guardado por 30 s; {@link #conferirDestino} confere de novo.
+     */
+    public DestinoDownloads.Situacao situacao() {
+        File hd = hdEscolhido();
+        String chave = hd == null ? "" : hd.getAbsolutePath();
+        long agora = android.os.SystemClock.elapsedRealtime();
+        DestinoDownloads.Situacao s = situacao;
+        if (s != null && chave.equals(situacaoDe) && agora - conferidaEm < CONFERIR_MS) return s;
+        s = DestinoDownloads.conferir(app, hd);
+        situacao = s;
+        situacaoDe = chave;
+        conferidaEm = agora;
+        return s;
+    }
+
+    /** Esquece a conferência (voltou das permissões, ligou ou tirou o HD). */
+    public void conferirDestino() {
+        situacao = null;
+    }
+
+    /** {@code Music/StarkTech Media Player} onde grava (D11; 2.2.3: a pasta conferida). */
     public File pasta() {
-        return new File(raiz(), Pastas.PASTA_DOWNLOADS);
+        return situacao().pasta;
     }
 
     // ---- Leitura (memória) ----
@@ -155,6 +222,35 @@ public final class Downloads {
         return total;
     }
 
+    /** As próximas da fila (sem a que está em cópia), até {@code quantas}: caminhos no servidor. */
+    public synchronized List<String> proximas(int quantas) {
+        List<String> lista = new ArrayList<>();
+        Progresso agora = progresso;
+        for (Registro r : carregar().values()) {
+            if (r.situacao != NA_FILA || (agora != null && agora.caminho.equals(r.caminho))) continue;
+            lista.add(r.caminho);
+            if (lista.size() >= quantas) break;
+        }
+        return lista;
+    }
+
+    /** A cópia de agora; nula sem cópia. */
+    @Nullable
+    public Progresso progresso() {
+        return progresso;
+    }
+
+    /** {baixadas, falhas} da última fila que esvaziou (janela de downloads: "Pronto"). */
+    public synchronized int[] ultimaRodada() {
+        return ultimaRodada.clone();
+    }
+
+    /** O último motivo de falha (sem espaço, HD sem gravação, servidor fora); nulo sem falha. */
+    @Nullable
+    public String ultimoErro() {
+        return ultimoErro;
+    }
+
     /** {feitas, total} da fila desde que ficou vazia ("Baixando 3 de 12"); {0, 0} sem fila. */
     public synchronized int[] andamento() {
         return naFila() == 0 ? new int[]{0, 0} : new int[]{Math.min(feitasNaRodada + 1, totalNaRodada), totalNaRodada};
@@ -169,6 +265,23 @@ public final class Downloads {
 
     public void deixarDeOuvir(Runnable ouvinte) {
         ouvintes.remove(ouvinte);
+    }
+
+    /** 2.2.3: avisado na thread da tela a cada passo da cópia (até 4 vezes por segundo). */
+    public void ouvirProgresso(Runnable ouvinte) {
+        if (!ouvintesDoProgresso.contains(ouvinte)) ouvintesDoProgresso.add(ouvinte);
+    }
+
+    public void deixarDeOuvirProgresso(Runnable ouvinte) {
+        ouvintesDoProgresso.remove(ouvinte);
+    }
+
+    /** A cópia andou (ServicoDownload); nulo = parou. */
+    void andou(@Nullable Progresso agora) {
+        progresso = agora;
+        tela.post(() -> {
+            for (Runnable o : ouvintesDoProgresso) o.run();
+        });
     }
 
     private void notificar() {
@@ -194,6 +307,9 @@ public final class Downloads {
                 if (feitasNaRodada >= totalNaRodada) {
                     feitasNaRodada = 0;
                     totalNaRodada = 0;
+                    baixadasNaRodada = 0;
+                    falhasNaRodada = 0;
+                    ultimoErro = null;
                 }
                 totalNaRodada += novas;
             }
@@ -216,8 +332,7 @@ public final class Downloads {
             List<String> tirar = new ArrayList<>();
             for (Registro r : carregar().values()) if (r.situacao == NA_FILA) tirar.add(r.caminho);
             for (String caminho : tirar) apagarLinha(caminho);
-            feitasNaRodada = 0;
-            totalNaRodada = 0;
+            fecharRodada();
         }
         notificar();
     }
@@ -249,6 +364,7 @@ public final class Downloads {
 
     /** Trocou o destino: as que já estão lá voltam a valer, as do destino antigo deixam de contar. */
     public void destinoMudou() {
+        conferirDestino();
         reconhecer();
     }
 
@@ -317,29 +433,42 @@ public final class Downloads {
             // Cancelada no meio da cópia: a cópia já está inteira e vale, só não conta no andamento
             boolean daFila = carregar().containsKey(caminho);
             gravar(new Registro(caminho, local, tamanho, BAIXADA), System.currentTimeMillis());
-            if (daFila) feitasNaRodada++;
-            if (naFila() == 0) {
-                feitasNaRodada = 0;
-                totalNaRodada = 0;
+            if (daFila) {
+                feitasNaRodada++;
+                baixadasNaRodada++;
             }
+            if (naFila() == 0) fecharRodada();
         }
         notificar();
     }
 
     /** Não deu (sem espaço, servidor fora, erro): sai da fila; a próxima tentativa é um Baixar novo. */
     void falhou(String caminho) {
+        falhou(caminho, null);
+    }
+
+    /** Como {@link #falhou(String)}, guardando o motivo para a janela de downloads. */
+    void falhou(String caminho, @Nullable String motivo) {
         synchronized (this) {
+            if (motivo != null) ultimoErro = motivo;
             Registro r = carregar().get(caminho);
             if (r != null && r.situacao == NA_FILA) {
                 apagarLinha(caminho);
                 feitasNaRodada++;
+                falhasNaRodada++;
             }
-            if (naFila() == 0) {
-                feitasNaRodada = 0;
-                totalNaRodada = 0;
-            }
+            if (naFila() == 0) fecharRodada();
         }
         notificar();
+    }
+
+    /** A fila esvaziou: guarda o resumo e zera o andamento. Só com o lock. */
+    private void fecharRodada() {
+        if (totalNaRodada > 0) ultimaRodada = new int[]{baixadasNaRodada, falhasNaRodada};
+        feitasNaRodada = 0;
+        totalNaRodada = 0;
+        baixadasNaRodada = 0;
+        falhasNaRodada = 0;
     }
 
     // ---- Banco ----
@@ -380,13 +509,13 @@ public final class Downloads {
     private void apagarArquivo(String local) {
         if (local == null || local.isEmpty()) return;
         File arquivo = new File(local);
-        //noinspection ResultOfMethodCallIgnored
-        arquivo.delete();
-        File base = pasta();
+        DestinoDownloads.Situacao s = situacao();
+        DestinoDownloads.apagar(app, s, arquivo);
+        File base = s.pasta;
         File acima = arquivo.getParentFile();
         while (acima != null && !acima.equals(base) && acima.getAbsolutePath().startsWith(base.getAbsolutePath() + "/")) {
             String[] resto = acima.list();
-            if (resto == null || resto.length > 0 || !acima.delete()) break;
+            if (resto == null || resto.length > 0 || !DestinoDownloads.apagar(app, s, acima)) break;
             acima = acima.getParentFile();
         }
     }

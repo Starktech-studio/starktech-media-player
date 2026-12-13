@@ -442,11 +442,11 @@ public class ColecaoMusicaActivity extends AppCompatActivity {
     }
 
     /**
-     * Downloads (2.0, D12, só fora da TV): com alguma da coleção na fila, "Baixando 3 de 12" (sem ação) e Cancelar
-     * downloads; senão, Baixar se falta alguma do servidor. Tudo baixado ou nada do servidor: nenhum botão.
+     * Downloads (2.0, D12; 2.2.3: também na TV): com alguma da coleção na fila, "Baixando 3 de 12" (abre a janela
+     * dos downloads) e Cancelar downloads; senão, Baixar se falta alguma do servidor. Tudo baixado ou nada do
+     * servidor: nenhum botão.
      */
     private void botoesDeDownload(List<Musica> daColecao, List<Button> botoes) {
-        if (tv) return;
         Downloads downloads = Downloads.de(this);
         List<String> faltam = new ArrayList<>();
         boolean naFila = false;
@@ -460,7 +460,7 @@ public class ColecaoMusicaActivity extends AppCompatActivity {
             int total = Math.max(andamento[1], 1);
             Button baixando = PecasMusica.botao(this, R.string.st_musicas_baixar, R.drawable.st_ic_baixar, false);
             baixando.setText(getString(R.string.st_musicas_baixando, Math.max(andamento[0], 1), total));
-            baixando.setEnabled(false);
+            baixando.setOnClickListener(v -> DownloadsActivity.abrir(this));
             botoes.add(baixando);
             Button cancelar = PecasMusica.botao(this, R.string.st_musicas_cancelar_downloads, R.drawable.st_ic_fechar, false);
             cancelar.setOnClickListener(v -> {
@@ -471,8 +471,11 @@ public class ColecaoMusicaActivity extends AppCompatActivity {
         } else if (!faltam.isEmpty()) {
             Button baixar = PecasMusica.botao(this, R.string.st_musicas_baixar, R.drawable.st_ic_baixar, false);
             baixar.setOnClickListener(v -> {
+                boolean parada = downloads.naFila() == 0;
                 int entraram = downloads.baixar(faltam);
-                Toast.makeText(this, getResources().getQuantityString(R.plurals.st_musicas_n_na_fila, entraram, entraram),
+                // 2.2.3: a fila começou agora: a janela abre para acompanhar
+                if (parada && entraram > 0) DownloadsActivity.abrir(this);
+                else Toast.makeText(this, getResources().getQuantityString(R.plurals.st_musicas_n_na_fila, entraram, entraram),
                         Toast.LENGTH_SHORT).show();
             });
             botoes.add(baixar);

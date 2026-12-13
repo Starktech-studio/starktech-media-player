@@ -14,10 +14,13 @@
 
     <!-- Painel da marca da TV (ajuste de 21/11/2026): as novidades valem só para a versão abaixo; outra versão mostra
          st_versao_sem_novidades. A cada versão publicada, trocar as duas -->
-    <string name="st_cfg_novidades_versao" translatable="false">2.2.2</string>
+    <string name="st_cfg_novidades_versao" translatable="false">2.2.3</string>
     <string-array name="st_cfg_novidades">
-        <item>Tocando agora no tablet de cara nova: barra lateral do app, cartão na cor da capa, capa grande à direita e o símbolo do app no canto</item>
-        <item>Botão ⋯ no player do tablet: Recolher o player, Fila, Ir para o álbum e Fechar o player</item>
+        <item>Tocando agora da TV no mesmo modelo do tablet: cartão na cor da capa, capa grande à direita e o botão ⋯</item>
+        <item>Músicas do servidor baixam também na TV, para a memória interna ou o HD ligado nela</item>
+        <item>Janela dos downloads: música em cópia com a capa, MB, velocidade, a fila e as próximas</item>
+        <item>Download no HD conferido: avisa se o HD está só para leitura (NTFS) e pede a liberação quando falta</item>
+        <item>Mesmo título no HD e no servidor: ícone de HD ou de servidor nas versões e nas músicas repetidas</item>
     </string-array>
 
     <!-- Seções -->
@@ -40,7 +43,11 @@
     <string name="st_cfg_grupo_musicas">Músicas</string>
     <string name="st_cfg_grupo_musicas_dica">Downloads do servidor em casa</string>
     <string name="st_cfg_onde_baixar">Onde baixar</string>
-    <string name="st_cfg_onde_baixar_dica">Pasta Music/StarkTech Media Player. Fica depois de desinstalar o app</string>
+    <string name="st_cfg_onde_baixar_dica">Pasta Music/StarkTech Media Player. No HD, use exFAT (NTFS costuma ser só leitura no Android)</string>
+    <string name="st_cfg_ver_downloads">Downloads</string>
+    <string name="st_cfg_ver_downloads_dica">Acompanhar o que está baixando</string>
+    <string name="st_cfg_destino_nao_grava">não grava</string>
+    <string name="st_cfg_destino_pasta_do_app">pasta do app</string>
     <string name="st_cfg_espaco_baixadas">Espaço das baixadas</string>
     <string name="st_cfg_espaco_baixadas_dica">As músicas baixadas do servidor em casa</string>
     <string name="st_cfg_remover_baixadas">Remover todas as baixadas</string>

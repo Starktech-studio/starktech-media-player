@@ -47,6 +47,7 @@ import br.com.starktechstudio.mediaplayer.motor.ArquivosDoAparelho;
 import br.com.starktechstudio.mediaplayer.motor.Atualizador;
 import br.com.starktechstudio.mediaplayer.motor.Cache;
 import br.com.starktechstudio.mediaplayer.motor.EfeitosDeAudio;
+import br.com.starktechstudio.mediaplayer.musica.DestinoDownloads;
 import br.com.starktechstudio.mediaplayer.musica.Downloads;
 import br.com.starktechstudio.mediaplayer.tv.PainelMarcaTv;
 
@@ -133,12 +134,19 @@ public class ConfiguracoesFragment extends Fragment {
     /** Tamanho do cache, ao lado de Limpar o cache (1.5). */
     @Nullable
     private TextView valorCache;
-    /** Configurações › Músicas (2.0, só fora da TV): onde baixar e o espaço das baixadas. */
+    /** Configurações › Músicas (2.0; 2.2.3: também na TV): onde baixar e o espaço das baixadas. */
     @Nullable
     private TextView valorDestino;
     @Nullable
     private TextView valorBaixadas;
     private final Runnable aoMudarDownloads = this::medirBaixadas;
+    /** 2.2.3: o HD à espera da liberação da pasta pelo seletor do Android. */
+    @Nullable
+    private java.io.File hdALiberar;
+    private final androidx.activity.result.ActivityResultLauncher<android.content.Intent> liberarPastaDoHd =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+                    r -> pastaDoHdLiberada(r.getResultCode() == android.app.Activity.RESULT_OK && r.getData() != null
+                            ? r.getData().getData() : null));
     /** Biblioteca de mídia: as linhas dos servidores em casa, refeitas quando a lista ou o estado deles muda. */
     private LinearLayout servidoresNaLista;
     @Nullable
@@ -297,11 +305,11 @@ public class ConfiguracoesFragment extends Fragment {
         valorPastaImagens.setText(pasta == null ? getString(R.string.st_pasta_imagens_nenhuma)
                 : ArquivosDoAparelho.exibir(contexto, pasta));
         pastaImagens.setContentDescription(getString(R.string.st_cfg_pasta_imagens) + ", " + valorPastaImagens.getText());
-        if (!tv) {
-            Downloads.de(contexto).ouvir(aoMudarDownloads);
-            mostrarDestino();
-            medirBaixadas();
-        }
+        // Volta da tela do acesso a todos os arquivos (ou o HD foi ligado): confere de novo onde grava
+        Downloads.de(contexto).conferirDestino();
+        Downloads.de(contexto).ouvir(aoMudarDownloads);
+        mostrarDestino();
+        medirBaixadas();
         // Volta do Adicionar ou do Editar servidor; o estado (Conectado / Fora de alcance) chega pelo aviso da biblioteca
         RepositorioBiblioteca.atual(contexto).ouvir(aoMudarBiblioteca);
         mostrarServidores();
@@ -311,7 +319,7 @@ public class ConfiguracoesFragment extends Fragment {
 
     @Override
     public void onPause() {
-        if (!tv) Downloads.de(requireContext()).deixarDeOuvir(aoMudarDownloads);
+        Downloads.de(requireContext()).deixarDeOuvir(aoMudarDownloads);
         RepositorioBiblioteca.atual(requireContext()).deixarDeOuvir(aoMudarBiblioteca);
         if (painelMarca != null) painelMarca.desligar();
         super.onPause();
@@ -333,7 +341,7 @@ public class ConfiguracoesFragment extends Fragment {
         definirEqualizador();
         if (tv) definirInicio();
         definirLegendas();
-        if (!tv) definirMusicas();
+        definirMusicas();
         definirNavegacao();
         definirPlayer();
         definirSeries();
@@ -637,12 +645,14 @@ public class ConfiguracoesFragment extends Fragment {
     }
 
     /**
-     * Músicas (2.0, só fora da TV, D12): onde baixar (a memória interna de fábrica, ou um cartão / pendrive), o
-     * espaço das baixadas e Remover todas as baixadas, com confirmação.
+     * Músicas (2.0, D12; 2.2.3: também na TV): onde baixar (a memória interna de fábrica, ou um cartão / pendrive /
+     * HD), a janela dos downloads, o espaço das baixadas e Remover todas as baixadas, com confirmação.
      */
     private void definirMusicas() {
         Secao secao = secao(Grupo.MUSICAS, R.drawable.st_ic_musicas, R.string.st_cfg_grupo_musicas, R.string.st_cfg_grupo_musicas_dica);
         opcao(secao, R.string.st_cfg_onde_baixar, this::ondeBaixar);
+        opcaoAcao(secao, R.drawable.st_ic_baixar, R.string.st_cfg_ver_downloads, R.string.st_cfg_ver_downloads_dica,
+                () -> DownloadsActivity.abrir(requireContext()));
         opcao(secao, R.string.st_cfg_espaco_baixadas, this::espacoBaixadas);
         opcaoAcao(secao, R.drawable.st_ic_lixeira, R.string.st_cfg_remover_baixadas, R.string.st_cfg_remover_baixadas_dica,
                 this::confirmarRemoverBaixadas);
@@ -666,6 +676,7 @@ public class ConfiguracoesFragment extends Fragment {
                 Preferencias.definirDestinoDownloads(contexto, r.removivel ? r.pasta.getAbsolutePath() : null);
                 Downloads.de(contexto).destinoMudou();
                 mostrarDestino();
+                if (r.removivel) conferirHd(r.pasta);
             });
         });
     }
@@ -682,6 +693,100 @@ public class ConfiguracoesFragment extends Fragment {
         return interno;
     }
 
+    /**
+     * 2.2.3: escolheu um HD; confere se grava. Não grava: pede o acesso a todos os arquivos (Android 11+) ou a
+     * liberação da pasta do HD pelo seletor do Android; sem como, explica (NTFS só leitura, formatar em exFAT).
+     */
+    private void conferirHd(java.io.File hd) {
+        Context contexto = requireContext();
+        DestinoDownloads.Situacao s = Downloads.de(contexto).situacao();
+        if (s.noHd && s.modo != DestinoDownloads.Modo.PASTA_DO_APP) {
+            Toast.makeText(contexto, s.sistema != null ? getString(R.string.st_downloads_salvando_hd_sistema, s.sistema)
+                    : getString(R.string.st_downloads_salvando_hd), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (s.soLeitura) {
+            avisoDoDestino(getString(R.string.st_downloads_hd_so_leitura));
+            return;
+        }
+        if (!AcessoTodosArquivos.tem() && AcessoTodosArquivos.abrirTela(requireActivity(), -1)) {
+            Toast.makeText(contexto, R.string.st_downloads_pedir_acesso, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (pedirPastaDoHd(hd)) return;
+        avisoDoDestino(getString(s.noHd ? R.string.st_downloads_pasta_do_app
+                : "NTFS".equals(s.sistema) ? R.string.st_downloads_hd_so_leitura : R.string.st_downloads_hd_recusou));
+    }
+
+    /** Abre o seletor do Android na raiz do HD; false se o aparelho não tem o seletor (algumas TVs). */
+    private boolean pedirPastaDoHd(java.io.File hd) {
+        Context contexto = requireContext();
+        android.content.Intent pedido = null;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            android.os.storage.StorageVolume volume = ArquivosDoAparelho.volumeDe(contexto, hd);
+            if (volume != null) pedido = volume.createOpenDocumentTreeIntent();
+        }
+        if (pedido == null) pedido = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
+        pedido.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        if (pedido.resolveActivity(contexto.getPackageManager()) == null) return false;
+        hdALiberar = hd;
+        try {
+            liberarPastaDoHd.launch(pedido);
+        } catch (android.content.ActivityNotFoundException e) {
+            hdALiberar = null;
+            return false;
+        }
+        Toast.makeText(contexto, R.string.st_downloads_escolha_raiz, Toast.LENGTH_LONG).show();
+        return true;
+    }
+
+    /** Volta do seletor: guarda a liberação se é a raiz do HD e confere de novo. */
+    private void pastaDoHdLiberada(@Nullable android.net.Uri arvore) {
+        java.io.File hd = hdALiberar;
+        hdALiberar = null;
+        Context contexto = getContext();
+        if (hd == null || arvore == null || contexto == null) return;
+        if (!DestinoDownloads.arvoreServe(hd, arvore)) {
+            avisoDoDestino(getString(R.string.st_downloads_raiz_errada));
+            return;
+        }
+        try {
+            contexto.getContentResolver().takePersistableUriPermission(arvore,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (SecurityException e) {
+            avisoDoDestino(getString(R.string.st_downloads_hd_recusou));
+            return;
+        }
+        Preferencias.definirArvoreDoHd(contexto, hd.getAbsolutePath(), arvore.toString());
+        Downloads.de(contexto).destinoMudou();
+        mostrarDestino();
+        DestinoDownloads.Situacao s = Downloads.de(contexto).situacao();
+        if (s.noHd && s.modo == DestinoDownloads.Modo.LIBERADA) {
+            Toast.makeText(contexto, s.sistema != null ? getString(R.string.st_downloads_salvando_hd_sistema, s.sistema)
+                    : getString(R.string.st_downloads_salvando_hd), Toast.LENGTH_SHORT).show();
+        } else {
+            avisoDoDestino(getString("NTFS".equals(s.sistema) || s.soLeitura ? R.string.st_downloads_hd_so_leitura
+                    : R.string.st_downloads_hd_recusou));
+        }
+    }
+
+    /** Janela no padrão do Menu da capa com o aviso sobre o HD e Entendi. */
+    private void avisoDoDestino(String texto) {
+        Dialog janela = janelaDoMenu(getString(R.string.st_downloads_titulo_hd));
+        TextView dicaJanela = janela.findViewById(R.id.st_menu_dica);
+        dicaJanela.setText(texto);
+        dicaJanela.setVisibility(View.VISIBLE);
+        LinearLayout opcoes = janela.findViewById(R.id.st_menu_opcoes);
+        View ok = OpcaoMenu.adicionar(opcoes, R.drawable.st_ic_check, getString(R.string.st_downloads_entendi), janela::dismiss);
+        janela.setOnDismissListener(d -> {
+            if (seletor == janela) seletor = null;
+        });
+        seletor = janela;
+        janela.show();
+        ok.requestFocus();
+    }
+
     private void mostrarDestino() {
         TextView alvo = valorDestino;
         if (alvo == null) return;
@@ -689,6 +794,13 @@ public class ConfiguracoesFragment extends Fragment {
         List<ArquivosDoAparelho.Raiz> raizes = ArquivosDoAparelho.raizes(contexto);
         String nome = raizes.isEmpty() ? getString(R.string.st_armazenamento_interno)
                 : NavegadorPastasActivity.nomeDaRaiz(contexto, raizes.get(indiceDoDestino(contexto, raizes)), raizes);
+        // 2.2.3: o sistema de arquivos do HD e se ele grava de verdade
+        if (Downloads.de(contexto).hdEscolhido() != null) {
+            DestinoDownloads.Situacao s = Downloads.de(contexto).situacao();
+            if (s.sistema != null) nome += " · " + s.sistema;
+            if (s.hdRecusou) nome += " · " + getString(R.string.st_cfg_destino_nao_grava);
+            else if (s.modo == DestinoDownloads.Modo.PASTA_DO_APP) nome += " · " + getString(R.string.st_cfg_destino_pasta_do_app);
+        }
         alvo.setText(nome);
         ((View) alvo.getParent()).setContentDescription(getString(R.string.st_cfg_onde_baixar) + ", " + nome);
     }

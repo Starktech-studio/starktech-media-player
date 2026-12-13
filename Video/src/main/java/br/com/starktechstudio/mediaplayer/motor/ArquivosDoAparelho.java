@@ -122,6 +122,19 @@ public final class ArquivosDoAparelho {
         return lista;
     }
 
+    /** 2.2.3: o volume do Android de uma raiz (HD, cartão); nulo antes do Android 7 ou se não achou. */
+    @androidx.annotation.Nullable
+    public static StorageVolume volumeDe(Context contexto, File raiz) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return null;
+        StorageManager volumes = contexto.getSystemService(StorageManager.class);
+        if (volumes == null) return null;
+        for (StorageVolume volume : volumes.getStorageVolumes()) {
+            File pasta = pastaDo(volume);
+            if (pasta != null && pasta.getAbsolutePath().equals(raiz.getAbsolutePath())) return volume;
+        }
+        return null;
+    }
+
     /** Pasta do volume: Android 11+ pela API; antes, pelo caminho do volume ("/storage/1A2B-3C4D"). */
     @RequiresApi(Build.VERSION_CODES.N)
     private static File pastaDo(StorageVolume volume) {

@@ -35,7 +35,7 @@ import br.com.starktechstudio.mediaplayer.musica.Tocador;
  * seguir, pôr na fila, adicionar à playlist, ir para o álbum ou o artista; numa playlist, subir, descer e
  * tirar), a escolha da playlist (com Nova playlist), a confirmação de apagar uma playlist e a fila do Tocando
  * agora. OK ou toque escolhe e fecha. 2.0 (D12): no tablet e no celular, Baixar a música do servidor em casa ou
- * Remover download da baixada; na TV, não.
+ * Remover download da baixada (2.2.3: também na TV).
  */
 public class MenuMusicaActivity extends AppCompatActivity {
 
@@ -176,7 +176,7 @@ public class MenuMusicaActivity extends AppCompatActivity {
             abrirEscolherPlaylist(this, ids);
             finish();
         });
-        if (!tv) baixarOuRemover(m, opcoes);
+        baixarOuRemover(m, opcoes);
 
         long idPlaylist = getIntent().getLongExtra(EXTRA_PLAYLIST, -1);
         Playlist playlist = idPlaylist < 0 ? null : repositorio.playlist(idPlaylist);
@@ -229,8 +229,14 @@ public class MenuMusicaActivity extends AppCompatActivity {
             });
         } else if (m.origem == ModeloMusicas.Origem.SERVIDOR && !downloads.naFila(m.id)) {
             OpcaoMenu.adicionar(opcoes, R.drawable.st_ic_baixar, getString(R.string.st_musicas_baixar), () -> {
+                boolean parada = downloads.naFila() == 0;
                 int entraram = downloads.baixar(Collections.singletonList(m.id));
-                avisar(getResources().getQuantityString(R.plurals.st_musicas_n_na_fila, entraram, entraram));
+                if (parada && entraram > 0) {
+                    DownloadsActivity.abrir(this);
+                    finish();
+                } else {
+                    avisar(getResources().getQuantityString(R.plurals.st_musicas_n_na_fila, entraram, entraram));
+                }
             });
         }
     }

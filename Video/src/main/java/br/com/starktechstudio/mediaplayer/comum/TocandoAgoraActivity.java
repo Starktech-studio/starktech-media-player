@@ -8,7 +8,6 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -28,7 +27,6 @@ import com.archos.mediacenter.video.R;
 
 import br.com.starktechstudio.mediaplayer.comum.Navegacao.Aba;
 import br.com.starktechstudio.mediaplayer.dados.ModeloMusicas.Musica;
-import br.com.starktechstudio.mediaplayer.dados.RepositorioMusicas;
 import br.com.starktechstudio.mediaplayer.musica.Fila;
 import br.com.starktechstudio.mediaplayer.musica.Tocador;
 import br.com.starktechstudio.mediaplayer.tablet.BarraLateralTablet;
@@ -37,7 +35,7 @@ import br.com.starktechstudio.mediaplayer.tablet.BarraLateralTablet;
  * Tocando agora (1.5): capa grande, nome, artista e álbum, a barra com o tempo e os botões Aleatório,
  * Anterior, Tocar ou pausar, Próxima e Repetir; embaixo, Fila e Ir para o álbum. TV: a barra recebe o foco
  * e ← / → andam 10 s; tablet: tocar ou arrastar na barra. Abre também pela notificação. 2.2.2: no tablet e no
- * celular, o modelo do Spotify do carro ({@link #montarTablet}).
+ * celular, o modelo do Spotify do carro ({@link #montar}); 2.2.3: também na TV.
  */
 public class TocandoAgoraActivity extends AppCompatActivity {
 
@@ -54,17 +52,11 @@ public class TocandoAgoraActivity extends AppCompatActivity {
     private ImageButton tocarPausar;
     private ImageButton aleatorio;
     private ImageButton repetir;
-    /** Só na TV (no tablet ficam no ⋯). */
-    @Nullable
-    private TextView album;
-    @Nullable
-    private Button irParaAlbum;
-    /** Só no tablet: o cartão na cor da capa. */
-    @Nullable
+    /** O cartão na cor da capa. */
     private View cartao;
     private Integer corDoCartao;
     private String capaMostrada;
-    /** ⋯ do tablet: "Recolher o player" volta com RESULT_OK e a tela fecha (a barra do que toca fica embaixo). */
+    /** ⋯: "Recolher o player" volta com RESULT_OK e a tela fecha (a barra do que toca fica embaixo). */
     private final ActivityResultLauncher<Intent> opcoesDoPlayer = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), r -> {
                 if (r.getResultCode() == RESULT_OK) finish();
@@ -83,104 +75,9 @@ public class TocandoAgoraActivity extends AppCompatActivity {
         FrameLayout raiz = new FrameLayout(this);
         raiz.setBackgroundResource(R.color.st_fundo);
         raiz.addView(new FundoAnimado(this), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        if (tv) montarTv(raiz);
-        else montarTablet(raiz);
+        montar(raiz);
         setContentView(raiz);
         if (tv) tocarPausar.post(tocarPausar::requestFocus);
-    }
-
-    /** TV: o Tocando agora de antes (capa à esquerda; a barra recebe o foco e ← / → andam 10 s). */
-    private void montarTv(FrameLayout raiz) {
-        LinearLayout pagina = new LinearLayout(this);
-        pagina.setOrientation(LinearLayout.VERTICAL);
-        int lateral = getResources().getDimensionPixelSize(R.dimen.st_tv_margem_lateral);
-        pagina.setPadding(lateral, Medidas.px(this, 36), lateral, Medidas.px(this, 36));
-        pagina.addView(PecasMusica.topo(this, getString(R.string.st_musicas_tocando_agora)));
-
-        LinearLayout corpo = new LinearLayout(this);
-        corpo.setOrientation(LinearLayout.HORIZONTAL);
-        corpo.setGravity(Gravity.CENTER_VERTICAL);
-        lugarDaCapa = new FrameLayout(this);
-        int lado = Math.min(Medidas.px(this, 640), getResources().getDisplayMetrics().heightPixels - Medidas.px(this, 260));
-        lado = Math.max(lado, Medidas.px(this, 240));
-        corpo.addView(lugarDaCapa, new LinearLayout.LayoutParams(lado, lado));
-
-        LinearLayout lado2 = new LinearLayout(this);
-        lado2.setOrientation(LinearLayout.VERTICAL);
-        titulo = Textos.novo(this, "", R.font.st_inter_black, 60, R.color.st_texto);
-        titulo.setLetterSpacing(-0.02f);
-        titulo.setMaxLines(2);
-        titulo.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        lado2.addView(titulo);
-        artista = PecasMusica.linha(this, "", R.font.st_inter_bold, 28, R.color.st_texto_secundario);
-        lado2.addView(artista, PecasMusica.comTopo(Medidas.px(this, 14)));
-        album = PecasMusica.linha(this, "", R.font.st_inter_semibold, 22, R.color.st_texto_apagado);
-        lado2.addView(album, PecasMusica.comTopo(Medidas.px(this, 8)));
-
-        criarBarra();
-        LinearLayout.LayoutParams lpBarra = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Medidas.px(this, 44));
-        lpBarra.topMargin = Medidas.px(this, 44);
-        lado2.addView(barra, lpBarra);
-        LinearLayout tempos = new LinearLayout(this);
-        tempos.setOrientation(LinearLayout.HORIZONTAL);
-        tempo = Textos.novo(this, "0:00", R.font.st_inter_bold, 20, R.color.st_texto_secundario);
-        tempos.addView(tempo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        duracao = Textos.novo(this, "0:00", R.font.st_inter_bold, 20, R.color.st_texto_apagado);
-        tempos.addView(duracao);
-        lado2.addView(tempos, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        LinearLayout botoes = new LinearLayout(this);
-        botoes.setOrientation(LinearLayout.HORIZONTAL);
-        botoes.setGravity(Gravity.CENTER_VERTICAL);
-        int ladoBotao = PecasMusica.ladoBotaoIcone(this) * 3 / 2;
-        aleatorio = PecasMusica.botaoIcone(this, R.drawable.st_ic_aleatorio, R.string.st_musicas_aleatorio);
-        aleatorio.setOnClickListener(v -> tocador.alternarAleatorio());
-        botoes.addView(aleatorio, new LinearLayout.LayoutParams(ladoBotao, ladoBotao));
-        ImageButton anterior = PecasMusica.botaoIcone(this, R.drawable.st_ic_cap_anterior, R.string.st_musicas_anterior);
-        anterior.setOnClickListener(v -> tocador.anterior());
-        botoes.addView(anterior, lpBotao(ladoBotao));
-        tocarPausar = PecasMusica.botaoIcone(this, R.drawable.st_ic_pausar, R.string.st_pausar);
-        tocarPausar.setBackgroundResource(R.drawable.st_botao_primario);
-        tocarPausar.setOnClickListener(v -> tocador.pausarOuContinuar());
-        int ladoGrande = ladoBotao * 4 / 3;
-        botoes.addView(tocarPausar, lpBotao(ladoGrande));
-        ImageButton proxima = PecasMusica.botaoIcone(this, R.drawable.st_ic_cap_proximo, R.string.st_musicas_proxima);
-        proxima.setOnClickListener(v -> tocador.proxima());
-        botoes.addView(proxima, lpBotao(ladoBotao));
-        repetir = PecasMusica.botaoIcone(this, R.drawable.st_ic_repetir, R.string.st_musicas_repetir);
-        repetir.setOnClickListener(v -> tocador.trocarRepetir());
-        botoes.addView(repetir, lpBotao(ladoBotao));
-        lado2.addView(botoes, PecasMusica.comTopo(Medidas.px(this, 36)));
-
-        LinearLayout mais = new LinearLayout(this);
-        mais.setOrientation(LinearLayout.HORIZONTAL);
-        Button fila = PecasMusica.botao(this, R.string.st_musicas_fila, R.drawable.st_ic_fila, false);
-        fila.setOnClickListener(v -> MenuMusicaActivity.abrirFila(this));
-        mais.addView(fila);
-        irParaAlbum = PecasMusica.botao(this, R.string.st_musicas_ir_album, R.drawable.st_ic_disco, false);
-        irParaAlbum.setOnClickListener(v -> {
-            Musica m = tocador.atual();
-            if (m != null && RepositorioMusicas.de(this).album(m.idAlbum) != null) TelasMusica.abrirAlbum(this, m.idAlbum);
-        });
-        LinearLayout.LayoutParams lpAlbum = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpAlbum.setMarginStart(Medidas.px(this, 14));
-        mais.addView(irParaAlbum, lpAlbum);
-        // 2.2.0: fecha o player (para a música e esvazia a fila); a tela some sozinha no atualizar()
-        Button fechar = PecasMusica.botao(this, R.string.st_musicas_fechar_player, R.drawable.st_ic_fechar, false);
-        fechar.setOnClickListener(v -> tocador.parar());
-        LinearLayout.LayoutParams lpFechar = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpFechar.setMarginStart(Medidas.px(this, 14));
-        mais.addView(fechar, lpFechar);
-        lado2.addView(mais, PecasMusica.comTopo(Medidas.px(this, 28)));
-
-        LinearLayout.LayoutParams lpLado = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lpLado.setMarginStart(Medidas.px(this, 64));
-        corpo.addView(lado2, lpLado);
-        LinearLayout.LayoutParams lpCorpo = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        lpCorpo.topMargin = Medidas.px(this, 24);
-        pagina.addView(corpo, lpCorpo);
-
-        raiz.addView(pagina, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     /** Barra do tempo: TV, ← / → andam 10 s com ela em foco; tablet, tocar ou arrastar. */
@@ -216,17 +113,19 @@ public class TocandoAgoraActivity extends AppCompatActivity {
      * marcada (tocar numa aba fecha o player e abre a aba); ao lado, um cartão na cor da capa com ⋯ (Recolher o
      * player, Fila, Ir para o álbum, Fechar o player) e o símbolo do app no topo; nome da música e da banda, a
      * barra do tempo e Aleatório, Anterior, Tocar ou pausar, Próxima e Repetir à esquerda; a capa grande à
-     * direita. Tela estreita (celular em pé): sem a barra lateral e com a capa em cima.
+     * direita. Tela estreita (celular em pé): sem a barra lateral e com a capa em cima. 2.2.3: a TV no mesmo
+     * modelo, sem a barra lateral (a TV tem as abas em cima): foco em todos os botões, ← / → na barra andam 10 s.
      */
-    private void montarTablet(FrameLayout raiz) {
-        boolean largo = getResources().getConfiguration().screenWidthDp >= 600;
+    private void montar(FrameLayout raiz) {
+        boolean largo = tv || getResources().getConfiguration().screenWidthDp >= 600;
+        boolean comBarraLateral = largo && !tv;
         float densidade = getResources().getDisplayMetrics().density;
         LinearLayout tela = new LinearLayout(this);
         tela.setOrientation(LinearLayout.HORIZONTAL);
         tela.setBaselineAligned(false);
         BordasSistema.aplicar(tela, true, false, true, false);
         int larguraBarra = 0;
-        if (largo) {
+        if (comBarraLateral) {
             larguraBarra = getResources().getDimensionPixelSize(R.dimen.st_tablet_barra_lateral);
             ScrollView rolagemBarra = new ScrollView(this);
             rolagemBarra.setBackgroundResource(R.color.st_barra_lateral);
@@ -259,8 +158,9 @@ public class TocandoAgoraActivity extends AppCompatActivity {
         rolagem.setFillViewport(true);
         rolagem.setVerticalScrollBarEnabled(false);
         rolagem.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        int margem = Medidas.px(this, 32);
-        rolagem.setPadding(margem, margem, margem, margem);
+        int margem = tv ? getResources().getDimensionPixelSize(R.dimen.st_tv_margem_lateral) : Medidas.px(this, 32);
+        int margemVertical = tv ? Medidas.px(this, 48) : margem;
+        rolagem.setPadding(margem, margemVertical, margem, margemVertical);
         rolagem.setClipToPadding(false);
         BordasSistema.aplicar(rolagem, false, true, false, true);
 
@@ -290,7 +190,7 @@ public class TocandoAgoraActivity extends AppCompatActivity {
         // Capa: cabe na altura (tablet deitado) e em ~40 % da largura que sobra
         android.util.DisplayMetrics tamanho = getResources().getDisplayMetrics();
         int larguraUtil = tamanho.widthPixels - larguraBarra - 2 * margem - 2 * dentro;
-        int lado = largo ? Math.min(tamanho.heightPixels - Medidas.px(this, 380), larguraUtil * 2 / 5)
+        int lado = largo ? Math.min(tamanho.heightPixels - Medidas.px(this, tv ? 420 : 380), larguraUtil * 2 / 5)
                 : Math.min(larguraUtil, tamanho.heightPixels * 2 / 5);
         lado = Math.max(lado, Medidas.px(this, 220));
         lugarDaCapa = new FrameLayout(this);
@@ -343,6 +243,8 @@ public class TocandoAgoraActivity extends AppCompatActivity {
                 android.content.res.ColorStateList.valueOf(0x33000000), circulo, null));
         tocarPausar.setPadding(ladoGrande * 3 / 10, ladoGrande * 3 / 10, ladoGrande * 3 / 10, ladoGrande * 3 / 10);
         tocarPausar.setOnClickListener(v -> tocador.pausarOuContinuar());
+        tocarPausar.setContentDescription(getString(R.string.st_pausar));
+        if (tv) focoRedondo(tocarPausar);
         noMeio(botoes, tocarPausar, ladoGrande);
         ImageButton proxima = botaoLimpo(R.drawable.st_ic_cap_proximo, R.string.st_musicas_proxima, ladoBotao);
         proxima.setOnClickListener(v -> tocador.proxima());
@@ -390,7 +292,25 @@ public class TocandoAgoraActivity extends AppCompatActivity {
         botao.setBackgroundResource(onda.resourceId);
         botao.setPadding(lado / 4, lado / 4, lado / 4, lado / 4);
         botao.setContentDescription(getString(descricao));
+        if (tv) focoRedondo(botao);
         return botao;
+    }
+
+    /** TV: anel branco em volta do botão redondo em foco e um leve aumento. */
+    private void focoRedondo(View botao) {
+        botao.setFocusable(true);
+        android.graphics.drawable.GradientDrawable anel = new android.graphics.drawable.GradientDrawable();
+        anel.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        anel.setColor(0x26FFFFFF);
+        anel.setStroke(Math.max(2, Medidas.px(this, 6)), android.graphics.Color.WHITE);
+        android.graphics.drawable.StateListDrawable estados = new android.graphics.drawable.StateListDrawable();
+        estados.addState(new int[]{android.R.attr.state_focused}, anel);
+        estados.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        botao.setForeground(estados);
+        botao.setOnFocusChangeListener((v, foco) -> {
+            float alvo = foco ? 1.12f : 1f;
+            v.animate().scaleX(alvo).scaleY(alvo).setDuration(150).start();
+        });
     }
 
     /** Põe {@code botao} no meio de uma fatia igual da linha. */
@@ -409,12 +329,6 @@ public class TocandoAgoraActivity extends AppCompatActivity {
         g.setCornerRadius(Medidas.px(this, 40));
         g.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)), ContextCompat.getColor(this, R.color.st_branco_8));
         return g;
-    }
-
-    private LinearLayout.LayoutParams lpBotao(int lado) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(lado, lado);
-        lp.setMarginStart(Medidas.px(this, 18));
-        return lp;
     }
 
     @Override
@@ -438,8 +352,7 @@ public class TocandoAgoraActivity extends AppCompatActivity {
         }
         titulo.setText(m.titulo);
         artista.setText(PecasMusica.artista(this, m.artista));
-        if (album != null) album.setText(PecasMusica.album(this, m.album));
-        if (cartao != null && (corDoCartao == null || corDoCartao != m.cor)) {
+        if ((corDoCartao == null || corDoCartao != m.cor)) {
             corDoCartao = m.cor;
             cartao.setBackground(fundoDoCartao(m.cor));
         }
@@ -466,9 +379,6 @@ public class TocandoAgoraActivity extends AppCompatActivity {
         ligado(repetir, modo != Fila.Repetir.NAO);
         repetir.setContentDescription(getString(modo == Fila.Repetir.UMA ? R.string.st_musicas_repetir_uma
                 : modo == Fila.Repetir.TODAS ? R.string.st_musicas_repetir_todas : R.string.st_musicas_repetir_nao));
-        if (irParaAlbum != null) {
-            irParaAlbum.setVisibility(RepositorioMusicas.de(this).album(m.idAlbum) != null ? View.VISIBLE : View.GONE);
-        }
     }
 
     /** Aleatório e Repetir ligados: ícone em azul. */

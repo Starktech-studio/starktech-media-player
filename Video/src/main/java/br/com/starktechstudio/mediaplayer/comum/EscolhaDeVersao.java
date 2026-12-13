@@ -59,7 +59,7 @@ public final class EscolhaDeVersao {
         List<String> rotulos = rotulos(contexto, titulo.versoes);
         List<String> novosIds = new ArrayList<>();
         for (Versao v : titulo.versoes) novosIds.add(v.id);
-        if (!rotulos.equals(rotulosMostrados) || !novosIds.equals(ids)) montar(contexto, rotulos, novosIds);
+        if (!rotulos.equals(rotulosMostrados) || !novosIds.equals(ids)) montar(contexto, rotulos, novosIds, origensComIcone(titulo.versoes));
         for (int i = 0; i < pilulas.size(); i++) pilulas.get(i).setSelected(ids.get(i).equals(titulo.versaoEscolhida));
         view.setVisibility(View.VISIBLE);
     }
@@ -71,7 +71,20 @@ public final class EscolhaDeVersao {
         return pilulas.get(0);
     }
 
-    private void montar(Context contexto, List<String> rotulos, List<String> novosIds) {
+    /** 2.2.3: com o mesmo título no aparelho e no servidor, cada pílula ganha o ícone da origem (HD ou nuvem). */
+    @androidx.annotation.Nullable
+    private static List<ModeloMusicas.Origem> origensComIcone(List<Versao> versoes) {
+        Set<ModeloMusicas.Origem> origens = new HashSet<>();
+        List<ModeloMusicas.Origem> lista = new ArrayList<>();
+        for (Versao v : versoes) {
+            origens.add(v.origem);
+            lista.add(v.origem);
+        }
+        return origens.size() > 1 ? lista : null;
+    }
+
+    private void montar(Context contexto, List<String> rotulos, List<String> novosIds,
+                        @androidx.annotation.Nullable List<ModeloMusicas.Origem> origens) {
         view.removeAllViews();
         pilulas.clear();
         ids.clear();
@@ -88,6 +101,12 @@ public final class EscolhaDeVersao {
             p.setBackgroundResource(R.drawable.st_pilula_subaba);
             p.setGravity(Gravity.CENTER);
             p.setPadding(lado, 0, lado, 0);
+            if (origens != null) {
+                ModeloMusicas.Origem o = origens.get(i);
+                int tamanho = Math.round(p.getTextSize() * 1.15f);
+                p.setCompoundDrawablePadding(Math.round(p.getTextSize() / 2.5f));
+                Icones.noTexto(p, PecasDetalhe.iconeDaOrigem(o), tamanho, ContextCompat.getColor(contexto, PecasDetalhe.corDaOrigem(o)));
+            }
             p.setFocusable(true);
             p.setClickable(true);
             p.setId(View.generateViewId());

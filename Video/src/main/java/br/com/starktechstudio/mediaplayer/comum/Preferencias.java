@@ -219,6 +219,19 @@ public final class Preferencias {
         else arquivo(contexto).edit().putString(CHAVE_DESTINO_DOWNLOADS, raiz).apply();
     }
 
+    private static final String CHAVE_ARVORE_HD = "arvore_hd:";
+
+    /** 2.2.3: a pasta do HD liberada pelo seletor do Android (para gravar), pela raiz do HD; nula sem ela. */
+    @Nullable
+    public static String arvoreDoHd(Context contexto, String raiz) {
+        return arquivo(contexto).getString(CHAVE_ARVORE_HD + raiz, null);
+    }
+
+    public static void definirArvoreDoHd(Context contexto, String raiz, @Nullable String arvore) {
+        if (arvore == null) arquivo(contexto).edit().remove(CHAVE_ARVORE_HD + raiz).apply();
+        else arquivo(contexto).edit().putString(CHAVE_ARVORE_HD + raiz, arvore).apply();
+    }
+
     private static final String CHAVE_PEDIU_ACESSO = "pediu_acesso_arquivos";
 
     /** True só na primeira chamada: o acesso a todos os arquivos é pedido sozinho uma vez. */

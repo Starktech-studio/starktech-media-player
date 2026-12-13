@@ -228,6 +228,11 @@
             android:exported="false"
             android:theme="@style/Theme.StarkTech.Menu" />
         <activity
+            android:name="br.com.starktechstudio.mediaplayer.comum.DownloadsActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.StarkTech.Menu" />
+        <activity
             android:name="br.com.starktechstudio.mediaplayer.comum.NomePlaylistActivity"
             android:exported="false"
             android:theme="@style/Theme.StarkTech.Menu"

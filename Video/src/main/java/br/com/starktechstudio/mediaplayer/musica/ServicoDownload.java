@@ -24,7 +24,6 @@ import androidx.core.content.ContextCompat;
 import com.archos.mediacenter.video.R;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -61,6 +60,7 @@ public class ServicoDownload extends Service {
     private volatile boolean rodando;
     private volatile boolean parar;
     private long ultimoAviso;
+    private long ultimoPasso;
 
     /** Começa (ou segue) a fila; chamado com o app à vista. */
     static void iniciar(Context contexto) {
@@ -119,6 +119,13 @@ public class ServicoDownload extends Service {
 
     private void copiarFila() {
         Downloads downloads = Downloads.de(this);
+        // 2.2.3: confere de novo onde grava; HD escolhido que não aceita: avisa e baixa na memória interna
+        downloads.conferirDestino();
+        DestinoDownloads.Situacao inicio = downloads.situacao();
+        if (inicio.hdRecusou) {
+            avisar(getString(inicio.soLeitura || "NTFS".equals(inicio.sistema)
+                    ? R.string.st_downloads_hd_so_leitura_curto : R.string.st_downloads_hd_recusou_curto));
+        }
         Map<String, AcervoMusicas.Musica> musicas = new HashMap<>();
         for (AcervoMusicas.Musica m : AcervoMusicas.de(this).musicas()) musicas.put(m.caminho, m);
         try {
@@ -142,24 +149,28 @@ public class ServicoDownload extends Service {
             Log.w(LOG, "fila de downloads parou", e);
         } finally {
             rodando = false;
+            downloads.andou(null);
             terminar();
         }
     }
 
     /** Copia uma música; false se não deu (a fila segue com a próxima, menos sem espaço: aí para tudo). */
     private boolean copiar(Downloads downloads, AcervoMusicas.Musica m) {
-        String local = downloads.destinoDe(m.caminho, m.pasta);
+        DestinoDownloads.Situacao s = downloads.situacao();
+        String local = Downloads.destino(s.pasta.getAbsolutePath(), m.caminho, m.pasta);
         File destino = new File(local);
         File parte = new File(local + ".parte");
         File pai = destino.getParentFile();
-        if (pai == null || (!pai.isDirectory() && !pai.mkdirs())) {
+        if (pai == null || !DestinoDownloads.prepararPasta(this, s, pai)) {
             Log.w(LOG, "sem pasta para " + destino.getName());
-            downloads.falhou(m.caminho);
+            // O HD parou de aceitar (tirado, só leitura): a próxima confere de novo e pode ir para a memória interna
+            downloads.conferirDestino();
+            downloads.falhou(m.caminho, getString(s.noHd ? R.string.st_downloads_erro_hd : R.string.st_downloads_erro_pasta));
             return false;
         }
         if (!temEspaco(pai, m.tamanho)) {
             Log.w(LOG, "sem espaço para " + destino.getName());
-            downloads.falhou(m.caminho);
+            downloads.falhou(m.caminho, getString(R.string.st_musicas_sem_espaco));
             downloads.cancelar();
             avisar(getString(R.string.st_musicas_sem_espaco));
             parar = true;
@@ -167,42 +178,61 @@ public class ServicoDownload extends Service {
         }
         int[] andamento = downloads.andamento();
         mostrar(m, 0, andamento);
+        String nome = m.titulo != null ? m.titulo : ArquivosDaBiblioteca.nome(m.caminho);
+        long inicio = android.os.SystemClock.elapsedRealtime();
+        ultimoPasso = 0;
+        downloads.andou(new Downloads.Progresso(m.caminho, nome, m.artista, 0, m.tamanho, 0));
         long copiados = 0;
-        try (InputStream entrada = ArquivosDaBiblioteca.de(this).abrir(m.caminho, 0);
-             OutputStream saida = new FileOutputStream(parte)) {
-            byte[] bloco = new byte[BLOCO];
-            int lidos;
-            while ((lidos = entrada.read(bloco)) > 0) {
-                // Cancelar (pela notificação, pela tela ou fila esvaziada) para no próximo bloco
-                if (parar || !downloads.naFila(m.caminho)) {
-                    saida.close();
-                    apagar(parte);
-                    return false;
+        boolean leu = false;
+        try (InputStream entrada = ArquivosDaBiblioteca.de(this).abrir(m.caminho, 0)) {
+            leu = true;
+            try (OutputStream saida = DestinoDownloads.abrirParte(this, s, parte)) {
+                byte[] bloco = new byte[BLOCO];
+                int lidos;
+                while ((lidos = entrada.read(bloco)) > 0) {
+                    // Cancelar (pela notificação, pela tela ou fila esvaziada) para no próximo bloco
+                    if (parar || !downloads.naFila(m.caminho)) {
+                        saida.close();
+                        DestinoDownloads.apagar(this, s, parte);
+                        return false;
+                    }
+                    saida.write(bloco, 0, lidos);
+                    copiados += lidos;
+                    mostrar(m, m.tamanho > 0 ? (int) (copiados * 100 / m.tamanho) : 0, andamento);
+                    passo(downloads, m, nome, copiados, inicio);
                 }
-                saida.write(bloco, 0, lidos);
-                copiados += lidos;
-                mostrar(m, m.tamanho > 0 ? (int) (copiados * 100 / m.tamanho) : 0, andamento);
             }
         } catch (IOException | RuntimeException e) {
             Log.w(LOG, "não deu para baixar " + destino.getName() + ": " + e.getClass().getSimpleName());
-            apagar(parte);
-            downloads.falhou(m.caminho);
+            DestinoDownloads.apagar(this, s, parte);
+            // Antes de abrir: o servidor; depois: a leitura no meio ou a gravação no HD
+            downloads.falhou(m.caminho, getString(!leu ? R.string.st_downloads_erro_servidor
+                    : s.noHd ? R.string.st_downloads_erro_hd : R.string.st_downloads_erro_copia));
+            if (s.noHd) downloads.conferirDestino();
             return false;
         }
         if (m.tamanho > 0 && copiados != m.tamanho) {
             Log.w(LOG, "cópia incompleta de " + destino.getName());
-            apagar(parte);
-            downloads.falhou(m.caminho);
+            DestinoDownloads.apagar(this, s, parte);
+            downloads.falhou(m.caminho, getString(R.string.st_downloads_erro_copia));
             return false;
         }
-        if (destino.exists()) apagar(destino);
-        if (!parte.renameTo(destino)) {
-            apagar(parte);
-            downloads.falhou(m.caminho);
+        if (!DestinoDownloads.concluirParte(this, s, parte, destino)) {
+            DestinoDownloads.apagar(this, s, parte);
+            downloads.falhou(m.caminho, getString(s.noHd ? R.string.st_downloads_erro_hd : R.string.st_downloads_erro_copia));
             return false;
         }
         downloads.concluir(m.caminho, destino.getAbsolutePath(), copiados);
         return true;
+    }
+
+    /** Até 4 vezes por segundo: a música, os bytes e a velocidade média, para a janela de downloads. */
+    private void passo(Downloads downloads, AcervoMusicas.Musica m, String nome, long copiados, long inicio) {
+        long agora = android.os.SystemClock.elapsedRealtime();
+        if (agora - ultimoPasso < 250 && copiados < m.tamanho) return;
+        ultimoPasso = agora;
+        long ms = Math.max(1, agora - inicio);
+        downloads.andou(new Downloads.Progresso(m.caminho, nome, m.artista, copiados, m.tamanho, copiados * 1000 / ms));
     }
 
     private static boolean temEspaco(File pasta, long tamanho) {
@@ -211,11 +241,6 @@ public class ServicoDownload extends Service {
         } catch (IllegalArgumentException e) {
             return false;
         }
-    }
-
-    private static void apagar(File arquivo) {
-        //noinspection ResultOfMethodCallIgnored
-        arquivo.delete();
     }
 
     private void terminar() {
@@ -270,6 +295,10 @@ public class ServicoDownload extends Service {
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                .setContentIntent(PendingIntent.getActivity(this, 2,
+                        new Intent(this, br.com.starktechstudio.mediaplayer.comum.DownloadsActivity.class)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
                 .addAction(new NotificationCompat.Action(R.drawable.st_ic_fechar, getString(R.string.st_cancelar),
                         PendingIntent.getService(this, 1, cancelar, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)))
                 .build();
