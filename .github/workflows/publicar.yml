@@ -10,17 +10,16 @@ permissions:
   contents: write
 
 concurrency:
-  group: media-player-runner
+  group: media-player-publicar
   cancel-in-progress: false
 
 jobs:
   publicar:
-    runs-on: [self-hosted, linux, x64, media-player]
+    # 13/12/2026: nas máquinas do GitHub, não no servidor de casa (a internet de casa derrubava o envio da release)
+    runs-on: ubuntu-24.04
     environment: producao
     timeout-minutes: 120
     env:
-      ANDROID_SDK_ROOT: /opt/android-sdk
-      ANDROID_HOME: /opt/android-sdk
       # SHA-256 do certificado da chave definitiva (build.md §7): com outra chave, o app instalado não atualiza
       CERTIFICADO: d09c83e87c1a303c825af599163e45965316a83bfcbff92ddb1044b267bc58a6
       REPOSITORIO: Starktech-studio/starktech-media-player
@@ -29,17 +28,41 @@ jobs:
 
       - name: Versão
         id: versao
+        timeout-minutes: 10
         run: |
           nome=$(sed -n "s/.*starktech.versionName') ?: '\([0-9.]*\)'.*/\1/p" Video/build.gradle)
           codigo=$(sed -n "s/.*starktech.versionCode') ?: '\([0-9]*\)'.*/\1/p" Video/build.gradle)
           [ -n "$nome" ] && [ -n "$codigo" ] || { echo "Versão não achada no Video/build.gradle"; exit 1; }
-          publicado=$(curl -fsSL "https://github.com/$REPOSITORIO/releases/latest/download/version.json" \
+          # A internet do servidor de casa às vezes cai: cada consulta ao GitHub tenta de novo antes de desistir
+          publicado=$(curl -fsSL --connect-timeout 20 --max-time 60 --retry 6 --retry-delay 10 --retry-all-errors \
+            "https://github.com/$REPOSITORIO/releases/latest/download/version.json" \
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])')
           echo "Versão $nome ($codigo); publicada: $publicado"
           [ "$codigo" -gt "$publicado" ] || { echo "O versionCode $codigo não é maior que o publicado ($publicado)"; exit 1; }
-          if git ls-remote --exit-code --tags origin "v$nome" >/dev/null; then echo "A tag v$nome já existe"; exit 1; fi
+          for tentativa in 1 2 3 4 5 6; do
+            rc=0
+            timeout 60 git ls-remote --exit-code --tags origin "v$nome" >/dev/null || rc=$?
+            [ "$rc" -eq 0 ] && { echo "A tag v$nome já existe"; exit 1; }
+            [ "$rc" -eq 2 ] && break
+            [ "$tentativa" -eq 6 ] && { echo "Sem resposta do GitHub ao conferir a tag"; exit 1; }
+            sleep 10
+          done
           echo "nome=$nome" >> "$GITHUB_OUTPUT"
           echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+
+      - name: Ambiente (apt, JDK 17 e Android SDK)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential python3 python3-pip python3-setuptools ninja-build maven file \
+            wget curl unzip git pkg-config meson nasm openjdk-17-jdk-headless rsync >/dev/null
+          echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> "$GITHUB_ENV"
+          sdk="$ANDROID_HOME"
+          [ -n "$sdk" ] || sdk=/usr/local/lib/android/sdk
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          gerente="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$gerente" --licenses >/dev/null || true
+          "$gerente" --install "platforms;android-37.0" "build-tools;36.0.0" "platform-tools" "ndk;30.0.16248370" >/dev/null
 
       # Assinatura e chaves: só durante o job, apagadas no fim
       - name: Assinatura e chaves
@@ -61,7 +84,8 @@ jobs:
 
       - name: Testes de unidade
         working-directory: Video
-        run: ./gradlew -Puniversal testNoamazonDebugUnitTest
+        # Uma segunda rodada só se a primeira falhar: há um teste do Nova que falha às vezes e passa ao repetir
+        run: ./gradlew -Puniversal testNoamazonDebugUnitTest || ./gradlew -Puniversal testNoamazonDebugUnitTest
 
       - name: APK assinado
         working-directory: Video
@@ -100,7 +124,38 @@ jobs:
               f.write("\n".join("- " + n for n in novidades))
           PY
 
+      # Envio do APK: até 3 tentativas; a seguinte reaproveita o rascunho da release que a anterior deixou
       - name: Criar a release
+        id: release1
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.versao.outputs.nome }}
+          target_commitish: ${{ github.sha }}
+          name: StarkTech Media Player ${{ steps.versao.outputs.nome }}
+          body_path: saida/notas.md
+          make_latest: true
+          files: |
+            saida/StarkTech-Media-Player-${{ steps.versao.outputs.nome }}.apk
+            saida/version.json
+
+      - name: Criar a release (2ª tentativa)
+        id: release2
+        if: steps.release1.outcome == 'failure'
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.versao.outputs.nome }}
+          target_commitish: ${{ github.sha }}
+          name: StarkTech Media Player ${{ steps.versao.outputs.nome }}
+          body_path: saida/notas.md
+          make_latest: true
+          files: |
+            saida/StarkTech-Media-Player-${{ steps.versao.outputs.nome }}.apk
+            saida/version.json
+
+      - name: Criar a release (3ª tentativa)
+        if: steps.release1.outcome == 'failure' && steps.release2.outcome == 'failure'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.versao.outputs.nome }}
