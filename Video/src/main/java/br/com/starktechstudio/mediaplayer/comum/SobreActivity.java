@@ -181,7 +181,7 @@ public class SobreActivity extends AppCompatActivity {
         bloco.setOrientation(LinearLayout.HORIZONTAL);
         bloco.setGravity(Gravity.CENTER_VERTICAL);
         ImageView icone = new ImageView(this);
-        icone.setImageResource(R.mipmap.st_ic_launcher);
+        icone.setImageResource(R.drawable.st_icone_app);
         int lado = Medidas.px(this, 128);
         bloco.addView(icone, new LinearLayout.LayoutParams(lado, lado));
 
