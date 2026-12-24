@@ -14,13 +14,9 @@
 
     <!-- Painel da marca da TV (ajuste de 21/11/2026): as novidades valem só para a versão abaixo; outra versão mostra
          st_versao_sem_novidades. A cada versão publicada, trocar as duas -->
-    <string name="st_cfg_novidades_versao" translatable="false">2.2.3</string>
+    <string name="st_cfg_novidades_versao" translatable="false">2.2.4</string>
     <string-array name="st_cfg_novidades">
-        <item>Tocando agora da TV no mesmo modelo do tablet: cartão na cor da capa, capa grande à direita e o botão ⋯</item>
-        <item>Músicas do servidor baixam também na TV, para a memória interna ou o HD ligado nela</item>
-        <item>Janela dos downloads: música em cópia com a capa, MB, velocidade, a fila e as próximas</item>
-        <item>Download no HD conferido: avisa se o HD está só para leitura (NTFS) e pede a liberação quando falta</item>
-        <item>Mesmo título no HD e no servidor: ícone de HD ou de servidor nas versões e nas músicas repetidas</item>
+        <item>Ícone novo do app no padrão StarkTech, também na TV, na abertura e nas notificações</item>
     </string-array>
 
     <!-- Seções -->

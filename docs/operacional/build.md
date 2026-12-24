@@ -148,7 +148,7 @@ Até 02/12/2026, com o arquivo no WSL, os builds de teste também saíam com ess
 ./gradlew -Puniversal assembleNoamazonRelease
 ```
 
-APK em `Video/build/outputs/apk/noamazon/release/`; cópia em `apks/` com o nome `StarkTech Media Player X.Y.Z.apk`. 1.0.0 = `versionCode` 2 (o 1 foi o dos APKs de teste); 1.1.0 = 3; 1.1.1 = 4; 1.5.0 = 5; 1.5.1 = 6; 1.6.0 = 7; 1.7.0 = 8; 1.8.0 = 9; 2.0.0 = 10; 2.0.1 = 11; 2.1.0 = 12; 2.1.1 = 13; 2.1.2 = 14; 2.1.3 = 15; 2.1.4 = 16; 2.1.5 = 17; 2.1.6 = 18; 2.2.0 = 19; 2.2.1 = 20; 2.2.2 = 21; 2.2.3 = 22.
+APK em `Video/build/outputs/apk/noamazon/release/`; cópia em `apks/` com o nome `StarkTech Media Player X.Y.Z.apk`. 1.0.0 = `versionCode` 2 (o 1 foi o dos APKs de teste); 1.1.0 = 3; 1.1.1 = 4; 1.5.0 = 5; 1.5.1 = 6; 1.6.0 = 7; 1.7.0 = 8; 1.8.0 = 9; 2.0.0 = 10; 2.0.1 = 11; 2.1.0 = 12; 2.1.1 = 13; 2.1.2 = 14; 2.1.3 = 15; 2.1.4 = 16; 2.1.5 = 17; 2.1.6 = 18; 2.2.0 = 19; 2.2.1 = 20; 2.2.2 = 21; 2.2.3 = 22; 2.2.4 = 23.
 
 Publicar uma versão:
 
@@ -168,11 +168,11 @@ gh release create vX.Y.Z -R Starktech-studio/starktech-media-player --target <co
 
 ## 8. GitHub Actions (desde 01/12/2026)
 
-Os builds saem do runner do servidor de casa (§1.1), pelos workflows de `.github/workflows/`:
+Os builds saem dos workflows de `.github/workflows/`. Desde 13/12/2026 o Publicar e, desde 24/12/2026, o Teste rodam nas máquinas do GitHub (`ubuntu-24.04`), sem pesar no servidor de casa; o runner da casa (§1.1) ficou sem uso:
 
 | Workflow | Quando | O que faz |
 |---|---|---|
-| `teste.yml` (Teste) | Push em qualquer ramo (menos só `docs/` e `.md`) ou botão | Testes de unidade e APK de teste (chave de debug), para baixar na aba Actions por 14 dias |
+| `teste.yml` (Teste) | Push em qualquer ramo (menos só `docs/` e `.md`) ou botão | Testes de unidade, lint do release (o mesmo que barra o Publicar) e APK de teste (chave de debug), para baixar na aba Actions por 14 dias |
 | `publicar.yml` (Publicar) | Só pelo botão (Actions › Publicar › Run workflow), com a aprovação do Gustavo no ambiente `producao` | Confere que o `versionCode` é maior que o publicado e que a tag não existe, roda os testes, gera o APK assinado, confere o SHA-256 do certificado (§7) e cria a release `vX.Y.Z` com o APK e o `version.json` (novidades de `st_cfg_novidades`, que tem de ser da mesma versão) |
 
 Regras, porque o repositório é público e o runner é da casa:

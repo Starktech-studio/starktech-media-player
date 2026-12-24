@@ -1,9 +1,8 @@
-# Teste do build nas máquinas do GitHub (sem o servidor de casa), só no ramo de trabalho. Sem assinatura.
+# Teste do build nas máquinas do GitHub, só pelo botão. Desde 24/12/2026 o Teste (teste.yml) faz isso a cada push.
 name: Teste na nuvem
 
 on:
-  push:
-    branches: ['claude/project-thread-dopc39']
+  workflow_dispatch:
 
 permissions:
   contents: read

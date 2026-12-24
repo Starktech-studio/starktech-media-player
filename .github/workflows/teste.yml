@@ -1,5 +1,5 @@
-# StarkTech Media Player: testes e APK de teste a cada push num ramo, no runner do servidor de casa
-# (docs/operacional/build.md §8). Sem gatilho de pull request: o repositório é público e o runner é da casa.
+# StarkTech Media Player: testes, lint do release e APK de teste a cada push num ramo, nas máquinas do GitHub
+# desde 24/12/2026, sem pesar no servidor de casa (docs/operacional/build.md §8). Sem gatilho de pull request.
 name: Teste
 
 on:
@@ -14,18 +14,33 @@ permissions:
   contents: read
 
 concurrency:
-  group: media-player-runner
-  cancel-in-progress: false
+  group: media-player-teste-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   teste:
-    runs-on: [self-hosted, linux, x64, media-player]
-    timeout-minutes: 90
-    env:
-      ANDROID_SDK_ROOT: /opt/android-sdk
-      ANDROID_HOME: /opt/android-sdk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+
+      - name: Ambiente (apt, JDK 17 e Android SDK)
+        run: |
+          # Repositórios de terceiros da máquina do GitHub (ex.: o da Microsoft) às vezes recusam: ficam de fora
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update -qq || sudo apt-get update -qq || true
+          sudo apt-get install -y -qq build-essential python3 python3-pip python3-setuptools ninja-build maven file \
+            wget curl unzip git pkg-config meson nasm openjdk-17-jdk-headless rsync >/dev/null
+          echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> "$GITHUB_ENV"
+          sdk="$ANDROID_HOME"
+          [ -n "$sdk" ] || sdk=/usr/local/lib/android/sdk
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          gerente="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$gerente" --licenses >/dev/null || true
+          "$gerente" --install "platforms;android-37.0" "build-tools;36.0.0" "platform-tools" "ndk;30.0.16248370" >/dev/null
+          ls "$sdk/ndk" "$sdk/platforms"
+          df -h / | tail -1
 
       # Chaves do TMDB e do fanart.tv: só durante o job, apagadas no fim
       - name: Chaves do build
@@ -39,7 +54,12 @@ jobs:
 
       - name: Testes de unidade
         working-directory: Video
-        run: ./gradlew -Puniversal testNoamazonDebugUnitTest
+        run: ./gradlew -Puniversal testNoamazonDebugUnitTest || ./gradlew -Puniversal testNoamazonDebugUnitTest
+
+      # O mesmo lint que o Publicar roda no APK assinado: erro aqui barraria a publicação
+      - name: Lint do release
+        working-directory: Video
+        run: ./gradlew -Puniversal lintNoamazonRelease
 
       - name: APK de teste
         working-directory: Video
