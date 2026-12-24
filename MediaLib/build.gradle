@@ -139,6 +139,8 @@ android {
         unitTests.includeAndroidResources = true
         unitTests.all {
             forkEvery = 1
+            // Robolectric baixa o Android de teste pelo espelho do Google do Maven Central: o repo1 recusa com 429
+            systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
             systemProperty 'nova.test.mediaDbPath', System.getProperty('nova.test.mediaDbPath')
             // Testes que chamam o TMDB de verdade usam a mesma chave; sem ela, são pulados
             systemProperty 'starktech.tmdb.chave', chaveTmdb()

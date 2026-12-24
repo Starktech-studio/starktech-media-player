@@ -330,6 +330,8 @@ android {
             includeAndroidResources = true
         }
         unitTests.all {
+            // Robolectric baixa o Android de teste pelo espelho do Google do Maven Central: o repo1 recusa com 429
+            systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
             testLogging {
                 events "passed", "skipped", "failed", "standardOut", "standardError"
                 outputs.upToDateWhen {false}
